@@ -8,7 +8,7 @@ et l’API filtrent les données françaises. Les modèles prédictifs existants
 
 ## Première exécution sur la base existante
 
-Depuis la racine du dépôt, dans l’environnement Python du projet, commencer par les contrôles.
+Depuis la racine du dépôt, dans l’environnement Python du projet, commencer par les contrôles. La commande de tests s'applique si le dossier local `tests/` est disponible.
 
 ```powershell
 python -m unittest discover -s tests
@@ -32,7 +32,7 @@ française pouvait auparavant pointer vers Genève. Elle sera associée à la vi
 française la plus proche. La distance enregistrée change donc aussi pour ces stations.
 La commande de simulation des stations lit Neon sans y écrire.
 
-Les deux tâches quotidiennes GitHub Actions gardent leurs commandes.
+Le déclenchement automatique est désormais hebdomadaire via [Cloud Scheduler et Cloud Run](cloud_run.md).
 Pour lancer manuellement la mise à jour des mesures de pollution, exécuter
 `python src/extract_eea.py` puis, en cas de succès, `python src/filtre_pollution.py`.
 Sur une installation vide, lancer également `python src/extract_metadata.py` avant

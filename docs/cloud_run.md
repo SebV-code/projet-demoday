@@ -38,7 +38,7 @@ Le pipeline couvre la France. Les historiques existants de la Suisse ne sont pas
 
 ## 2. Déploiement initial
 
-Sur le poste de travail, à la racine du dépôt, avec l'environnement Python du projet actif et Google Cloud CLI installé :
+Sur le poste de travail, à la racine du dépôt, avec l'environnement Python du projet actif et Google Cloud CLI installé. La suite de tests est conservée localement dans `tests/` (ignorée par Git) ; lancer la commande de tests si ce dossier local est disponible :
 
 ```powershell
 gcloud auth login
@@ -67,7 +67,7 @@ python deploy/gcp.py planifier
 
 Le déclencheur doit apparaître actif dans [Cloud Scheduler](https://console.cloud.google.com/cloudscheduler?project=demoday-air-meteo). Expression cron : `0 6 * * 1`, fuseau Europe/Paris. La cible est l'API Cloud Run, méthode POST et OAuth avec le compte de service dédié. Trois nouvelles tentatives sont configurées en cas d'erreur de déclenchement, avec un délai de 120 à 600 secondes. Cloud Run n'effectue pas de nouvelle tentative automatique du traitement lui-même. Une réponse HTTP réussie du déclencheur ne prouve pas la réussite de l'ETL.
 
-Vérifier idéalement le traitement bout en bout avant d'activer la planification. Elle peut rester active durant un incident Neon afin de continuer à alimenter S3. Le workflow GitHub Actions **Extraction quotidienne** doit rester désactivé pour éviter un double déclenchement.
+Vérifier idéalement le traitement bout en bout avant d'activer la planification. Elle peut rester active durant un incident Neon afin de continuer à alimenter S3. Le workflow GitHub Actions **Extraction quotidienne** a été désactivé ; son fichier a ensuite été retiré de la branche `dev`. Ne pas le réactiver sur une autre branche.
 
 Pour actualiser immédiatement :
 
@@ -106,17 +106,9 @@ resource.labels.job_name="pollution-meteo"
 
 Chaque bilan JSON indique l'identifiant d'exécution, la phase (extraction ou chargement), la chaîne (pollution ou météo), le statut, et, selon l'étape, le nombre de fichiers, les lignes traitées, la durée, la dernière date ou la catégorie d'erreur. Le bilan global présente les quatre résultats. Le nombre de lignes traitées n'est pas nécessairement le nombre de nouvelles insertions.
 
-La table `historique_actualisations` (créée automatiquement si Neon est accessible) permet de consulter le même suivi de chargement en SQL :
+Cloud Logging est l'unique historique des traitements. La table Neon `historique_actualisations`, utilisée dans la première version du pipeline, n'est plus créée ni alimentée. Cette décision évite des écritures auxiliaires et permet de consulter les résultats même lorsque Neon est indisponible. Une éventuelle table préexistante et ses anciennes lignes sont conservées.
 
-```sql
-SELECT execution, pipeline, statut, date_debut, date_fin,
-       date_fin - date_debut AS duree, fichiers_actualises,
-       lignes_traitees, derniere_date, jours_manquants, message_erreur
-FROM historique_actualisations
-ORDER BY id DESC LIMIT 20;
-```
-
-Les contrôles après chargement identifient les lacunes du calendrier depuis 2013, les jours météo avec une couverture différente des 66 villes et les retards de publication supérieurs à 2 jours (pollution) ou 14 jours (météo). Un avertissement de qualité est journalisé sans faire échouer le job. Un arrêt brutal peut laisser une ligne SQL en cours ; les logs Cloud Run font alors référence.
+Les contrôles après chargement identifient les lacunes du calendrier depuis 2013, les jours météo avec une couverture différente des 66 villes et les retards de publication supérieurs à 2 jours (pollution) ou 14 jours (météo). Un avertissement de qualité est journalisé sans faire échouer le job. Un arrêt brutal est visible via l'état de l'exécution Cloud Run et ses derniers logs.
 
 ### Alerte email
 
@@ -128,13 +120,13 @@ python deploy/gcp.py alertes
 
 Consulter [Monitoring](https://console.cloud.google.com/monitoring/alerting?project=demoday-air-meteo). Si l'alerte concerne le déclenchement, vérifier [Cloud Scheduler](https://console.cloud.google.com/cloudscheduler?project=demoday-air-meteo) et ses logs ; si elle concerne le traitement, ouvrir l'exécution Cloud Run correspondante.
 
-Il n'y a pas de surveillance quotidienne de Neon : l'ancien déclencheur `pollution-surveillance` a été mis en pause et n'est plus créé par le script de déploiement. L'ancien job et son compte de service restent présents mais ne sont pas lancés automatiquement. `src/surveillance.py` est conservé comme diagnostic manuel optionnel. Ce choix KISS évite un second traitement. En contrepartie, l'absence totale d'un déclenchement qui ne produit aucun log d'erreur ne déclenchera pas d'alerte : vérifier la dernière exécution attendue le lundi.
+Il n'y a pas de surveillance quotidienne de Neon : l'ancien déclencheur `pollution-surveillance` a été mis en pause et n'est plus créé par le script de déploiement. L'ancien job et son compte de service restent présents mais ne sont pas lancés automatiquement. L'ancien script `src/surveillance.py`, qui dépendait de la table d'historique, a été retiré du dépôt. Ce choix KISS évite un second traitement. En contrepartie, l'absence totale d'un déclenchement qui ne produit aucun log d'erreur ne déclenchera pas d'alerte : vérifier la dernière exécution attendue le lundi.
 
 ## 5. État de validation au 23 décembre 2026
 
 - Image construite, job principal déployé, déclencheur hebdomadaire actif ; première occurrence prévue le **28 décembre 2026 à 6 h** (Paris).
 - Test Cloud Run `pollution-meteo-85fdl` : les deux extractions S3 ont réussi (EEA et ERA5). ERA5 comportait 792 relevés pour 66 villes jusqu'au 12 décembre inclus.
-- Les deux chargements Neon ont échoué, le quota mensuel de transfert du compte Neon étant épuisé. Le résultat global est donc en échec. La validation complète dans le cloud reste à effectuer après réinitialisation du quota début janvier 2027 ; relancer `python deploy/gcp.py lancer` et vérifier les quatre bilans ainsi que l'historique SQL.
+- Les deux chargements Neon ont échoué, le quota mensuel de transfert du compte Neon étant épuisé. Le résultat global est donc en échec. La validation complète dans le cloud reste à effectuer après réinitialisation du quota début janvier 2027 ; relancer `python deploy/gcp.py lancer` et vérifier les quatre bilans dans Cloud Logging.
 - La règle d'alerte a été enregistrée et le canal email configuré. La réception effective d'une notification avec la nouvelle règle et la première exécution programmée restent à confirmer.
 
 ## 6. Coûts et arrêt

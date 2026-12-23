@@ -4,7 +4,6 @@ import os
 import sys
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 from sqlalchemy import text
@@ -18,7 +17,6 @@ import load_meteo
 EXECUTION = os.getenv("CLOUD_RUN_EXECUTION") or str(uuid.uuid4())
 # Jours de décalage tolérés. ERA5 est publié avec plus de retard que l’EEA.
 SEUILS = {"pollution": 2, "meteo": 14}
-SCHEMA = Path(__file__).resolve().parents[1] / "sql/historique_actualisations.sql"
 
 
 def journal(message, niveau="INFO", **details):
@@ -80,32 +78,18 @@ def extraire(nom):
     journal("Bilan", "INFO" if bilan["statut"] == "succes" else "ERROR",
             phase="extraction", pipeline=nom,
             duree_s=round((maintenant()-debut).total_seconds()), **bilan)
-    return dict(bilan, debut=debut)
+    return bilan
 
 
 def executer(moteur, nom, extraction):
-    """Charger une chaîne et, lorsque Neon le permet, enregistrer son historique."""
+    """Appeler le script de chargement, contrôler les données et publier le bilan."""
     debut = maintenant()
     journal("Début", phase="chargement", pipeline=nom)
-    identifiant = None
-    historique_ok = True
-    # Le début SQL est conservé pour repérer les arrêts brutaux pendant le
-    # chargement. Un problème d'historique ne doit pas interdire le chargement.
-    try:
-        with moteur.begin() as conn:
-            identifiant = conn.execute(text("""
-                INSERT INTO historique_actualisations (execution, pipeline, date_debut, statut)
-                VALUES (:execution, :nom, :debut, 'en_cours') RETURNING id
-            """), dict(execution=EXECUTION, nom=nom,
-                       debut=extraction["debut"])).scalar_one()
-    except Exception as exc:
-        historique_ok = False
-        journal("Historique inaccessible", "ERROR", pipeline=nom, erreur=type(exc).__name__)
-
-    etape = "chargement"
     bilan = dict(statut="echec", fichiers=extraction["fichiers"], lignes=0,
                  derniere_date=None, jours_manquants=None, erreur=None)
+    etape = "chargement"
     try:
+        # Réutiliser les scripts d'origine : aucune logique ETL dupliquée ici.
         if nom == "pollution":
             if filtre_pollution.charger(moteur, pd.Timestamp.now(tz="UTC").tz_localize(None), bilan):
                 raise RuntimeError("chargement refusé")
@@ -114,48 +98,34 @@ def executer(moteur, nom, extraction):
         etape = "controle"
         bilan.update(controler(moteur, nom))
     except (Exception, SystemExit) as exc:
+        # Ne pas écrire l'exception brute : elle peut contenir des identifiants.
         bilan["erreur"] = f"{etape} / {type(exc).__name__}"
 
-    fin = maintenant()
-    if identifiant is not None:
-        try:
-            with moteur.begin() as conn:
-                conn.execute(text("""
-                    UPDATE historique_actualisations SET date_fin=:fin, statut=:statut,
-                        fichiers_actualises=:fichiers, lignes_traitees=:lignes,
-                        derniere_date=:derniere_date, jours_manquants=:jours_manquants,
-                        message_erreur=:erreur WHERE id=:id
-                """), dict(bilan, id=identifiant, fin=fin))
-        except Exception as exc:
-            historique_ok = False
-            journal("Historique inaccessible", "ERROR", pipeline=nom, erreur=type(exc).__name__)
-
+    # Cloud Logging constitue l'unique historique des traitements. Aucun SQL
+    # supplémentaire d'audit, même si les données ont bien été chargées.
     niveau = {"succes": "INFO", "avertissement": "WARNING", "echec": "ERROR"}
     journal("Bilan", niveau[bilan["statut"]], phase="chargement", pipeline=nom,
-            duree_s=round((fin-debut).total_seconds()), historique_ok=historique_ok, **bilan)
-    # Signaler aussi un échec d'audit au planificateur et à la surveillance.
-    return bilan["statut"] if historique_ok else "echec"
+            duree_s=round((maintenant()-debut).total_seconds()), **bilan)
+    return bilan["statut"]
 
 
 def charger_neon(extractions, resultats):
-    """Un verrou PostgreSQL protège uniquement la phase de chargement."""
-    moteur = None
+    """Charger les sources extraites avec succès, sous un verrou PostgreSQL."""
     eligibles = [nom for nom in SEUILS if extractions[nom]["statut"] == "succes"]
     if not eligibles:
-        return
+        return True
+
+    moteur = None
     try:
         moteur = connecter_db()
+        # Le verrou de session empêche deux pipelines d'écrire simultanément.
+        # Il faut garder cette connexion ouverte jusqu'à la fin des chargements.
         with moteur.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
             if not conn.scalar(text("SELECT pg_try_advisory_lock(7100626)")):
                 raise RuntimeError("Chargement déjà en cours")
             try:
-                # La table d'historique est utile, mais Cloud Logging reste
-                # disponible même lorsque cette création ou Neon échoue.
-                try:
-                    conn.execute(text(SCHEMA.read_text(encoding="utf-8")))
-                except Exception as exc:
-                    journal("Création historique impossible", "ERROR", erreur=type(exc).__name__)
-
+                # Si un chargement échoue, executer renvoie "echec" sans
+                # interrompre le chargement suivant.
                 for nom in eligibles:
                     try:
                         resultats[nom] = executer(moteur, nom, extractions[nom])
@@ -166,8 +136,8 @@ def charger_neon(extractions, resultats):
             finally:
                 conn.execute(text("SELECT pg_advisory_unlock(7100626)"))
     except Exception as exc:
-        # Exemple : quota Neon épuisé. Les extractions sont déjà terminées.
-        # Chaque chargement qui n'a pas démarré reçoit un bilan explicite.
+        # Neon indisponible (quota, réseau, etc.) : les extractions vers S3
+        # sont déjà terminées. Produire un bilan pour chaque chargement bloqué.
         journal("Erreur infrastructure Neon", "ERROR", erreur=type(exc).__name__)
         for nom in eligibles:
             if nom not in resultats:
@@ -182,10 +152,11 @@ def charger_neon(extractions, resultats):
 
 
 def main():
-    # 1. Terminer toutes les extractions avant de tenter le moindre accès SQL.
+    # 1. Effectuer les deux extractions, même si la première échoue.
     extractions = {nom: extraire(nom) for nom in SEUILS}
-    # 2. Ne pas charger une source dont la publication a échoué. Les fichiers
-    # déjà publiés dans S3 sont conservés et seront repris au prochain passage.
+
+    # 2. Interdire uniquement le chargement de la source dont l'extraction
+    # a échoué. Les fichiers S3 déjà publiés seront repris au prochain passage.
     resultats = {}
     for nom, bilan in extractions.items():
         if bilan["statut"] != "succes":
@@ -193,9 +164,10 @@ def main():
             journal("Bilan", "ERROR", phase="chargement", pipeline=nom,
                     statut="ignore", erreur="Extraction en echec")
     neon_ok = charger_neon(extractions, resultats)
-    # 3. Un résultat global en échec déclenche une alerte, sans annuler les
-    # étapes qui ont déjà réussi. Les bilans individuels montrent lesquelles.
-    echec = neon_ok is False or any(s in ("echec", "ignore") for s in resultats.values())
+
+    # 3. Le code de sortie global signale une erreur à Cloud Run, et les
+    # bilans JSON détaillent dans Cloud Logging les étapes réussies ou non.
+    echec = not neon_ok or any(s in ("echec", "ignore") for s in resultats.values())
     niveau = "ERROR" if echec else ("WARNING" if "avertissement" in resultats.values() else "INFO")
     journal("Actualisation terminee", niveau,
             extractions={nom: b["statut"] for nom, b in extractions.items()},

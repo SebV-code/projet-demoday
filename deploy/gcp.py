@@ -49,7 +49,7 @@ def prevol():
 
 def contexte(destination):
     """Liste explicite des fichiers envoyés à Cloud Build. Aucun .env ni dossier Git."""
-    for fichier in ["data/reference/villes.csv", "sql/historique_actualisations.sql",
+    for fichier in ["data/reference/villes.csv",
                     *[f"src/{nom}.py" for nom in SCRIPTS]]:
         cible = destination / fichier
         cible.parent.mkdir(parents=True, exist_ok=True)

@@ -14,13 +14,13 @@ tous ses jours pour toutes les villes (sinon, il est réextrait).
 Le mois en cours (incomplet) est toujours ré-extrait et remplacé.
 
 En cas d'échec (après toutes les tentatives), le script se termine avec le code 1 :
-le workflow GitHub Actions s'arrête alors avant le chargement dans la base.
+pipeline.py ignore alors le chargement de cette source, sans bloquer l'autre chaîne.
 
 Prérequis :
     - un projet Google Cloud enregistré pour Earth Engine (usage non commercial) ;
     - une authentification Earth Engine faite une fois sur la machine
       (dans un notebook : ee.Authenticate(auth_mode="notebook")) ;
-    - ou, pour un lancement automatique (GitHub Actions) : GEE_SERVICE_ACCOUNT_KEY
+    - ou, pour un lancement automatique hors Cloud Run : GEE_SERVICE_ACCOUNT_KEY
       dans le .env ou les secrets, avec le contenu JSON de la clé d'un compte de service ;
     - dans le .env : GEE_PROJECT=<id du projet>, plus les variables AWS (voir s3_utils.py).
 
@@ -78,7 +78,7 @@ def connecter_earth_engine():
     """Initialise Earth Engine avec le projet Google Cloud indiqué dans le .env.
 
     Deux modes d'authentification :
-      - GEE_SERVICE_ACCOUNT_KEY renseignée (GitHub Actions) : compte de service,
+      - GEE_SERVICE_ACCOUNT_KEY renseignée : compte de service,
         à partir du contenu JSON de sa clé ;
       - sinon (PC d'un membre de l'équipe) : jeton créé une fois par ee.Authenticate.
     """

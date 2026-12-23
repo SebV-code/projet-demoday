@@ -24,7 +24,7 @@ LIMITE CONNUE : un fichier VÉRIFIÉ déjà présent dans S3 n'est pas retéléc
 l'EEA l'a modifié depuis. Pour forcer la mise à jour, mettre FORCER = True.
 
 En cas d'échec (après toutes les tentatives), le script se termine avec le code 1 :
-le workflow GitHub Actions s'arrête alors avant le chargement dans la base.
+pipeline.py ignore alors le chargement de cette source, sans bloquer l'autre chaîne.
 
 Lancement, depuis la racine du repo :
     python src/extract_eea.py
@@ -175,7 +175,7 @@ def extraire_jeu(s3, bucket, jeu, stats=None):
     objets = lister_objets(s3, bucket, dossier)
 
     # Un seul fichier JSON pour les mesures récentes, partagé entre le PC
-    # et GitHub Actions. Les lecteurs de pollution ne lisent que les .parquet.
+    # et Cloud Run. Les lecteurs de pollution ne lisent que les .parquet.
     cle_suivi = dossier + "suivi_eea.json"
     suivi = lire_suivi(s3, bucket, cle_suivi, objets) if jeu["suivre"] else {}
     nouveau = suivi.copy()
@@ -244,7 +244,7 @@ def main():
 
     if echecs:
         print(f"\n{len(echecs)} fichier(s) en échec au total : relancer le script pour les retenter.")
-        # Code de sortie 1 : signale l'échec (GitHub Actions n'exécute alors pas le chargement)
+        # Code de sortie 1 : signale l'échec au pipeline
         sys.exit(1)
     return stats["envoye"]
 

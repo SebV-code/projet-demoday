@@ -4,7 +4,7 @@ Depuis le 23 décembre 2026, l'actualisation de la pollution et de la météo en
 
 ## Origine de la migration
 
-Le projet Jedha utilisait initialement GitHub Actions avec une programmation quotidienne. Les heures de déclenchement pouvaient être décalées de plusieurs heures. Le workflow `.github/workflows/extraction_quotidienne.yml` est conservé comme trace de cette première solution. Son état **Disabled** a été vérifié sur GitHub le 23 décembre 2026. Ne pas le réactiver en parallèle de Cloud Scheduler.
+Le projet Jedha utilisait initialement GitHub Actions avec une programmation quotidienne. Les heures de déclenchement pouvaient être décalées de plusieurs heures. L’ancien workflow **Extraction quotidienne** a été désactivé sur GitHub puis son fichier a été retiré de la branche `dev`. Son historique de versions reste disponible dans Git. Cloud Scheduler est désormais le seul déclencheur automatique. Ne pas réactiver l'ancien workflow sur une autre branche.
 
 ## Métadonnées des stations
 
