@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "151e428c263c0195129e",
   "position": {
-    "x": 528.88585099111515,
-    "y": 63.912508544087508,
+    "x": 548.57142857142856,
+    "y": 41.86466165413534,
     "z": 8000,
     "height": 145.80451127819549,
-    "width": 711.69924812030069,
+    "width": 882.0451127819548,
     "tabOrder": 8000
   },
   "visual": {
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "75",
+                    "value": "66",
                     "textStyle": {
                       "fontWeight": "bold",
                       "fontFamily": "Georgia",
@@ -45,7 +45,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "456",
+                    "value": "417",
                     "textStyle": {
                       "fontWeight": "bold",
                       "fontFamily": "Georgia",
@@ -71,7 +71,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "2,22",
+                    "value": "1,95",
                     "textStyle": {
                       "fontWeight": "bold",
                       "fontFamily": "Georgia",
@@ -79,7 +79,7 @@
                     }
                   },
                   {
-                    "value": " millions de mesures récoltées sur ",
+                    "value": " millions de mesures de pollution récoltées sur ",
                     "textStyle": {
                       "fontFamily": "Georgia",
                       "fontSize": "24pt"
