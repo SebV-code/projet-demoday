@@ -1,0 +1,9 @@
+pandas>=2.2,<3
+numpy>=1.26,<3
+pyarrow>=16,<27
+SQLAlchemy>=2,<3
+psycopg[binary]>=3.2,<4
+earthengine-api>=1.6,<2
+boto3>=1.35,<2
+requests>=2.32,<3
+python-dotenv>=1,<2

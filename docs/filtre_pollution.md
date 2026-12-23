@@ -1,5 +1,7 @@
 # filtre_pollution.py : traitement quotidien des données brutes EEA
 
+> **Note de mise à jour** — Ce document conserve les explications et simulations de la version initiale Jedha (France et Suisse, GitHub Actions, fenêtre de sept jours). Pour les commandes et règles réellement en production, consulter [le périmètre France](france.md) et [l'automatisation Cloud Run](cloud_run.md). Le mode quotidien rattrape désormais les dates absentes, sans fenêtre glissante ni suppression de la table, et le pipeline est planifié le lundi à 6 h (Paris).
+
 > **Version France** — Voir le [guide actuel](france.md) pour les commandes, les sources et les règles de mise à jour. Ce document décrit la version franco-suisse initiale et ses résultats historiques.
 
 

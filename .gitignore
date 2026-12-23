@@ -9,3 +9,6 @@ __pycache__/
 *.csv.zip
 .vscode/
 *accessKeys.csv
+
+# Tests de développement conservés en local.
+/tests/
