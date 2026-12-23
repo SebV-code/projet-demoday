@@ -16,7 +16,7 @@ Règles de nettoyage :
   - on corrige les petits débordements dus aux calculs (ex. humidité à 100,02 %) :
     humidité ramenée dans [0, 100], nuages dans [0, 1], valeurs physiques positives >= 0.
 
-Les tables sont créées si elles n'existent pas, avec la même définition que sql/schema.sql.
+Prérequis : initialiser les tables une seule fois avec python src/init_db.py.
 
 Lancement, depuis la racine du repo :
     python src/load_meteo.py              # nettoyage + chargement
@@ -43,38 +43,6 @@ COLONNES_METEO = [
 
 # Variables physiquement positives ou nulles
 COLONNES_POSITIVES = ["wind_ms", "gust_ms", "pblh_m", "precip_mm", "solar_mj_m2"]
-
-# Même définition que dans sql/schema.sql : toute modification doit être faite aux deux endroits
-SQL_CREATION = """
-CREATE TABLE IF NOT EXISTS villes (
-    ville_id       SMALLINT PRIMARY KEY,
-    nom_ville      TEXT NOT NULL,
-    code_pays      CHAR(2) NOT NULL CHECK (code_pays IN ('FR', 'CH')),
-    latitude       DOUBLE PRECISION NOT NULL,
-    longitude      DOUBLE PRECISION NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS meteo_journaliere (
-    ville_id        SMALLINT NOT NULL REFERENCES villes (ville_id),
-    date_utc        DATE     NOT NULL,
-    temp_c          REAL,
-    temp_max_c      REAL,
-    rh_pct          REAL CHECK (rh_pct BETWEEN 0 AND 100),
-    wind_ms         REAL CHECK (wind_ms >= 0),
-    gust_ms         REAL CHECK (gust_ms >= 0),
-    mslp_hpa        REAL,
-    pblh_m          REAL CHECK (pblh_m >= 0),
-    cloud_fraction  REAL CHECK (cloud_fraction BETWEEN 0 AND 1),
-    precip_mm       REAL CHECK (precip_mm >= 0),
-    solar_mj_m2     REAL CHECK (solar_mj_m2 >= 0),
-    PRIMARY KEY (ville_id, date_utc)
-);
-
-CREATE TABLE IF NOT EXISTS suivi_meteo_s3 (
-    cle TEXT PRIMARY KEY,
-    etag TEXT NOT NULL
-);
-"""
 
 SQL_UPSERT_VILLE = """
 INSERT INTO villes (ville_id, nom_ville, code_pays, latitude, longitude)
@@ -322,9 +290,6 @@ def enregistrer(conn, villes, meteo, lot):
 def synchroniser(engine, s3, bucket, rescan=False):
     fichiers = inventaire(s3, bucket)
     with engine.begin() as conn:
-        for instruction in SQL_CREATION.split(";"):
-            if instruction.strip():
-                conn.execute(text(instruction))
         historique = lire_suivi(conn)
         contient_meteo = conn.execute(text("""
             SELECT EXISTS (SELECT 1 FROM meteo_journaliere
@@ -341,7 +306,7 @@ def synchroniser(engine, s3, bucket, rescan=False):
         return 0
     villes, meteo = tables
     with engine.begin() as conn:
-        # Deux tâches GitHub peuvent se chevaucher. La seconde doit vérifier
+        # Deux actualisations peuvent se chevaucher. La seconde doit vérifier
         # que la première n’a pas déjà publié une version plus récente.
         conn.execute(text("LOCK TABLE suivi_meteo_s3 IN SHARE ROW EXCLUSIVE MODE"))
         verifier(lire_suivi(conn) == historique, "chargement concurrent, relancer le script")

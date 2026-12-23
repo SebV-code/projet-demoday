@@ -1,17 +1,12 @@
 -- =============================================================================
 -- schema.sql — Structure de la base PostgreSQL du projet (Neon)
 --
--- Crée les 4 tables du projet, avec leurs clés et leurs contrôles.
--- Ce fichier décrit la base telle qu'elle est dans Neon (vérifiée le 01.12.2026).
---
--- Utilisation : dans une base PostgreSQL vide, exécuter ce fichier
--- (éditeur SQL de Neon, ou : psql "$DATABASE_URL" -f sql/schema.sql),
--- puis lancer les scripts de chargement dans l'ordre indiqué dans docs/schema_bdd.md.
--- Le fichier peut être relancé sans risque : IF NOT EXISTS ne recrée pas une table existante.
---
--- Attention : les scripts de chargement contiennent aussi la définition de leurs tables
--- (load_meteo.py, maj_stations.py, filtre_pollution.py). Toute modification d'une table
--- doit être faite aux deux endroits.
+-- Crée les 5 tables (4 tables métier et le suivi technique météo).
+-- Utilisation : python src/init_db.py (depuis la racine du dépôt).
+-- Peut aussi être exécuté dans l'éditeur SQL de Neon.
+-- Idempotent : IF NOT EXISTS préserve les tables et les données existantes.
+-- Source unique de la structure. Les scripts ETL ne créent plus de tables.
+-- Ce script n'effectue ni migration destructive ni modification de données.
 --
 -- Ordre de création : villes d'abord, car stations et meteo_journaliere y font référence.
 -- =============================================================================
@@ -70,7 +65,7 @@ CREATE TABLE IF NOT EXISTS stations (
 -- Indicateurs journaliers de pollution : une ligne par station, polluant et jour (UTC)
 -- Remplie par : src/filtre_pollution.py
 -- Pas de clé étrangère vers stations, volontairement : 17 stations ont des mesures
--- mais pas de métadonnées, et leurs mesures sont conservées (voir docs/schema_bdd.md).
+-- mais pas de métadonnées, et leurs mesures sont conservées (voir docs/base_de_donnees.md).
 CREATE TABLE IF NOT EXISTS mesures_journalieres (
     station_code              TEXT NOT NULL,
     code_pays                 TEXT NOT NULL,

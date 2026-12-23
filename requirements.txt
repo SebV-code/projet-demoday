@@ -1,29 +1,12 @@
-# API, modeles et connexion Neon (inclut pandas et python-dotenv)
+# Environnement local Python 3.14 : ETL + API + notebooks/tests.
+-r deploy/requirements.txt
 -r api/requirements_api.txt
 
-# Donnees et fichiers Parquet
-numpy
-pyarrow
-
-# Configuration et requetes HTTP
-requests
-
-# AWS S3 et Google Earth Engine (import ee)
-boto3
-botocore
-earthengine-api
-
-# Dashboard
-streamlit
-
-# Exploration et notebooks
-
+# Notebooks d'entraînement et démonstration API.
 matplotlib
-plotly
 ipython
 ipykernel
 ipywidgets
-tqdm
-s3fs
-scikit-learn
-xgboost
+
+# TestClient FastAPI, utilisé seulement pour les tests locaux.
+httpx

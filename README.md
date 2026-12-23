@@ -1,56 +1,93 @@
-# Pollution & Météo : quand le temps qu'il fait décide de l'air qu'on respire
+# Pollution & météo — Qualité de l'air en France
 
-Projet de fin d'étude de la formation Jedha Fullstack : Construire un pipeline de données alimentant un dashboard<br>
+Projet de fin d'études Jedha Fullstack. **Comment les conditions météorologiques contribuent-elles à expliquer les concentrations de NO₂ et d'O₃ ?**
 
-# Problématique
-Le pipeline actuel étudie la France à partir de 66 villes météo.
-Le projet Jedha initial incluait aussi la Suisse. Les archives et les modèles entraînés sont conservés.
+Chaîne de données de bout en bout : collecte, stockage des sources, traitement incrémental, base PostgreSQL, visualisation Power BI et API de prédiction.
 
-[Passage au périmètre France et première exécution](docs/france.md)
+- **Périmètre actif :** France, 66 villes météo, séries journalières depuis 2013 selon la disponibilité des sources.
+- **Polluants :** dioxyde d'azote (NO₂) et ozone (O₃).
+- **Actualisation :** chaque lundi à 6 h (heure de Paris), ou à la demande via Google Cloud Run.
+- **Traçabilité :** logs centralisés et alertes email avec Cloud Monitoring.
 
-Quels sont les effets de la méteo sur la pollution de l’air dans les grandes villes ?<br>
+## Architecture
 
-<p align="center">
-  <img src="docs/images/image.png" alt="Schéma pollution" width="200">
-</p><br>
+```mermaid
+flowchart LR
+    EEA["EEA — pollution"] --> S3[("AWS S3")]
+    ERA["ERA5 / Earth Engine"] --> S3
+    Z["Zenodo — stations"] --> S3
+    S3 --> ETL["Python — traitement ETL"]
+    ETL --> N[("Neon / PostgreSQL")]
+    N --> PBI["Power BI"]
+    N --> ML["Entraînement XGBoost"]
+    ML --> API["FastAPI"]
+    N --> API
+    C["Cloud Scheduler / Cloud Run"] -. orchestre .-> ETL
+```
 
-# Collaborateurs :
-Narimane Chettouh<br>
-Nicolas Donnier<br>
-Pacôme Blanco<br>
-Sébastien Vatinel<br>
+[Architecture et choix techniques](docs/architecture.md) · [Pipeline ETL](docs/pipeline.md) · [Guide Cloud Run](docs/cloud_run.md)
 
+## Sources
 
-# Source de données
-- Données sur la qualité de l'air (NO₂, O₃) :
-    [Agence Européenne de l'Environnement](https://eeadmz1-downloads-webapp.azurewebsites.net/)
-- Données météorologiques :
-    [Modèle météorologie Era5](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels?tab=overview), récupérées via [Google Earth Engine](https://developers.google.com/earth-engine/datasets/catalog/ECMWF_ERA5_HOURLY)
-- Métadonnées des stations de mesure :
-    [Zenodo – EEA Air Quality In-Situ Measurement Station Data](https://zenodo.org/records/17085064)
+| Source | Données |
+|---|---|
+| [Agence européenne pour l'environnement](https://eeadmz1-downloads-webapp.azurewebsites.net/) | NO₂ et O₃ horaires, données vérifiées E1a et provisoires E2a |
+| [ERA5 via Google Earth Engine](https://developers.google.com/earth-engine/datasets/catalog/ECMWF_ERA5_HOURLY) | Variables météo journalières par ville |
+| [Zenodo — EEA Air Quality In-Situ Measurement Station Data](https://zenodo.org/records/17085064) | Métadonnées et coordonnées des stations |
 
-NB: Toutes les sources de données utilisées pour ce projet sont sous licence CC-BY-4.0
+Références d'interprétation des indicateurs de pollution : [NO₂ (EEA)](https://www.eea.europa.eu/en/analysis/publications/air-quality-status-report-2026/nitrogen-dioxide-no2) et [O₃ (EEA)](https://www.eea.europa.eu/en/analysis/publications/air-quality-status-report-2026/ozone-o3). Consulter les conditions d'utilisation des différents producteurs de données.
 
+## Résultats machine learning
 
-# Pollution et santé publique 
-Recommandations pour les seuils de vigilance par l'OMS (WHO 2021 global air quality guidelines ): 
-- [Ozone O3](https://www.eea.europa.eu/en/analysis/publications/air-quality-status-report-2026/ozone-o3) : 100 µg/m³ (moyenne glissante sur 8h)
-- [Dioxyde d'azote NO2](https://www.eea.europa.eu/en/analysis/publications/air-quality-status-report-2026/nitrogen-dioxide-no2) : 25 µg/m³ (moyenne journalière)
+Deux modèles XGBoost ont été entraînés sur les données historiques **France et Suisse** (2013–2024) et testés sur 2025. Les modèles historiques sont conservés ; l'API et les actualisations actuelles sont limitées à la France.
 
+| Polluant | MAE (µg/m³) | R² |
+|---|---:|---:|
+| NO₂ – moyenne quotidienne | 3,474 | 0,807 |
+| O₃ – maximum journalier des moyennes sur 8 h | 7,694 | 0,863 |
 
-# Documentation
-- [Extraction des données](docs/extraction.md) : sources, mode d'emploi des scripts, limites connues
-- [Dictionnaire de données ERA5](docs/dictionnaire_donnees_era5.md)
-- [Dictionnaire de données EEA](docs/dictionnaire_donnees_eea.md)
-- [Traitement de la pollution](docs/filtre_pollution.md) : nettoyage des mesures EEA, moyennes journalières, maximum sur 8 h de l'O3 et chargement dans la base
-- [Chargement de la météo](docs/chargement_meteo.md) : nettoyage, contrôles et chargement dans la base
-- [Table des stations](docs/stations.md) : rattachement des stations aux villes de la météo
-- [Schéma de la base de données](docs/schema_bdd.md) : tables, liens et reconstruction de la base
-- [Structure SQL de la base](sql/schema.sql) : création des 4 tables (clés et contrôles)
-- [API de prédiction de la pollution](docs/readme_api.md) : Utilisation des modèles entrainés via FastAPI
-- [Automatisation et supervision sur Google Cloud](docs/cloud_run.md) — architecture ETL, Cloud Run Jobs, Cloud Scheduler, déclenchement manuel, journaux et reprise après incident
-- [Maintenance des stations et historique de l'automatisation](docs/automatisation.md)
-    
-<p align="center">
-<img src="docs/images/image-1.png" alt="Schéma pollution" width="400">
-</p><br>
+Source : [résultats du modèle](models/resultats.csv). Ces scores ne sont pas une réévaluation France seule ni la validation d'une prévision future ; les modèles utilisent notamment la météo du jour et la pollution de la veille. [Méthode et limites](docs/machine_learning.md).
+
+## Dashboard et API
+
+![Capture du projet](docs/images/image-1.png)
+
+Le projet Power BI est situé dans `dashboard/powerbi/`. L'API propose un formulaire de prédiction et la prédiction agrégée par ville, sur dates et données disponibles.
+
+[Documentation API](docs/api.md) · [Modèle relationnel](docs/base_de_donnees.md)
+
+## Lancement local
+
+Prérequis : Python 3.14, accès aux services et fichier `.env` local configuré depuis `.env.example`. Ne jamais committer les secrets.
+
+```powershell
+python -m pip install -r requirements.txt
+python src/check_connexions.py
+python src/init_db.py
+```
+
+L'initialisation SQL est nécessaire uniquement pour une nouvelle base ou une table manquante. Elle ne modifie pas les données existantes. Voir le [guide du pipeline](docs/pipeline.md) pour le premier chargement et le [déploiement Cloud Run](docs/cloud_run.md) pour l'exploitation automatisée.
+
+Pour actualiser immédiatement le job Cloud Run installé :
+
+```powershell
+python deploy/gcp.py lancer
+```
+
+## Documentation
+
+| Sujet | Guide |
+|---|---|
+| Architecture et choix techniques | [architecture.md](docs/architecture.md) |
+| Extraction, nettoyage, chargement, maintenance des stations | [pipeline.md](docs/pipeline.md) |
+| Schéma SQL et initialisation | [base_de_donnees.md](docs/base_de_donnees.md) |
+| Entraînement, métriques et limites | [machine_learning.md](docs/machine_learning.md) |
+| FastAPI, commandes et contrats | [api.md](docs/api.md) |
+| Déploiement, logs et reprise après incident | [cloud_run.md](docs/cloud_run.md) |
+| Variables | [EEA](docs/dictionnaire_donnees_eea.md) · [ERA5](docs/dictionnaire_donnees_era5.md) |
+
+## Équipe du projet Jedha
+
+Narimane Chettouh · Nicolas Donnier · Pacôme Blanco · Sébastien Vatinel
+
+Le périmètre initial incluait la Suisse. Les archives, modèles et versions précédentes restent conservés ; cette évolution vers la France et une orchestration cloud est documentée dans l'historique Git.

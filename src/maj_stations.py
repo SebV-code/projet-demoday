@@ -51,20 +51,6 @@ RENOMMAGE = {
     "Longitude": "longitude",
 }
 
-# Même définition que dans sql/schema.sql : toute modification doit être faite aux deux endroits
-SQL_CREATION = """
-CREATE TABLE IF NOT EXISTS stations (
-    station_code       TEXT PRIMARY KEY,
-    code_pays          CHAR(2) NOT NULL CHECK (code_pays IN ('FR', 'CH')),
-    type_station       TEXT,
-    zone               TEXT,
-    latitude           DOUBLE PRECISION NOT NULL,
-    longitude          DOUBLE PRECISION NOT NULL,
-    ville_id           SMALLINT NOT NULL REFERENCES villes (ville_id),
-    distance_ville_km  REAL NOT NULL CHECK (distance_ville_km >= 0)
-)
-"""
-
 SQL_UPSERT = """
 INSERT INTO stations (station_code, code_pays, type_station, zone,
                       latitude, longitude, ville_id, distance_ville_km)
@@ -215,7 +201,6 @@ def ecrire(engine, stations):
     ]].astype(object).where(stations.notna(), None)   # NaN → NULL pour PostgreSQL
 
     with engine.begin() as conn:
-        conn.execute(text(SQL_CREATION))
         avant = conn.execute(text("SELECT COUNT(*) FROM stations")).scalar()
         conn.execute(text(SQL_UPSERT), lignes.to_dict(orient="records"))
         apres = conn.execute(text("SELECT COUNT(*) FROM stations")).scalar()

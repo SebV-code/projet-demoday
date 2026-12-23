@@ -32,7 +32,7 @@ import sys
 
 import pandas as pd
 from botocore.exceptions import ClientError
-from sqlalchemy import inspect, text
+from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 
 from db_utils import connecter_db
@@ -93,8 +93,6 @@ def jours_manquants(moteur, maintenant):
     fin = maintenant.normalize()
     calendrier = pd.date_range(DEBUT_HISTORIQUE, fin, inclusive="left")
     with moteur.connect() as conn:
-        if not inspect(conn).has_table(TABLE_NEON):
-            return calendrier
         # Une seule date par jour transite depuis Neon, pas les mesures des stations.
         dates = conn.execute(text("""
             SELECT DISTINCT date FROM mesures_journalieres
@@ -185,7 +183,7 @@ def nettoyer_heures(df, maintenant):
     df = df[~futur]
 
     # Pour le bilan : petites valeurs négatives gardées, décision d'équipe
-    # (voir docs/filtre_pollution.md, section 7.4)
+    # (voir docs/pipeline.md)
     compteurs["negatives_gardees"] = int((df["Value"] < 0).sum())
 
     return df[["Samplingpoint", "Pollutant", "Start", "Value"]], compteurs
@@ -393,19 +391,6 @@ COLONNES_NEON = [
     "max_moyenne_glissante_8h",
 ]
 
-CREATION_TABLE = f"""
-CREATE TABLE IF NOT EXISTS {TABLE_NEON} (
-    station_code TEXT NOT NULL,
-    code_pays TEXT NOT NULL,
-    polluant TEXT NOT NULL,
-    date DATE NOT NULL,
-    moyenne DOUBLE PRECISION NOT NULL,
-    max_moyenne_glissante_8h DOUBLE PRECISION,
-    PRIMARY KEY (station_code, polluant, date)
-)
-"""
-
-
 def upsert_pollution(table, conn, colonnes, donnees):
     """Pandas appelle cette fonction une fois par lot de lignes."""
     lignes = [dict(zip(colonnes, valeurs)) for valeurs in donnees]
@@ -447,7 +432,9 @@ def envoyer_vers_neon(moteur, a_envoyer):
 
     # En cas d’échec, la transaction annule aussi les lots précédents.
     with moteur.begin() as connexion:
-        connexion.execute(text(CREATION_TABLE))
+        # to_sql pourrait créer une table absente sans les bonnes clés.
+        # Exiger le schéma initialisé par init_db.py avant toute écriture.
+        connexion.execute(text(f"SELECT 1 FROM {TABLE_NEON} LIMIT 0"))
         lignes.to_sql(
             TABLE_NEON, connexion, if_exists="append", index=False,
             method=upsert_pollution, chunksize=5000,

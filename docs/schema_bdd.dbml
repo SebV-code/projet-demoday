@@ -74,4 +74,8 @@ Ref "meteo_journaliere_ville_id_fkey":"villes"."ville_id" <? "meteo_journaliere"
 Ref "stations_ville_id_fkey":"villes"."ville_id" <? "stations"."ville_id"
 
 
-Ref: "mesures_journalieres"."station_code" ?> "stations"."station_code"
+// Relation logique entre mesures et stations, sans contrainte de clé étrangère.
+Table "suivi_meteo_s3" {
+  "cle" text [pk, not null]
+  "etag" text [not null]
+}

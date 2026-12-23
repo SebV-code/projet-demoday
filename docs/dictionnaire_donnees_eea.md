@@ -4,13 +4,13 @@
 
 | Propriété | Description |
 |---|---|
-| Dataset | EEA – Mesures de qualité de l'air ; jeu vérifié E1a (`DATASET = 2` dans le script d'extraction) |
+| Dataset | EEA – Mesures de qualité de l'air ; jeu vérifié E1a (dataset 2) et jeu récent E2a (dataset 1) |
 | Source | Agence européenne pour l'environnement (EEA), via son service de téléchargement |
 | Format | Parquet |
 | Grain temporel | Horaire; timestamps sans fuseau enregistré |
 | Grain géographique | Point de mesure |
-| Fréquence d'actualisation | Extraction à la demande via `src/extract_eea.py` ; les fichiers déjà présents dans S3 sont ignorés, sauf si `FORCER = True` |
-| Emplacement S3 | `data/raw/<PAYS>/<point_de_mesure>.parquet` |
+| Fréquence d'actualisation | Hebdomadaire ou à la demande par `src/extract_eea.py` ; archives E1a déjà présentes conservées, E2a vérifiés avec ETag et SHA-256 |
+| Emplacement S3 | `data/raw/FR/` (E1a) et `data/raw/eea_non_verifiees/FR/` (E2a) |
 
 ## 2. Dictionnaire des variables
 
