@@ -371,6 +371,7 @@ def main():
     try:
         nb = synchroniser(engine, s3, bucket, args.rescan)
         print(f"Chargement validé, {nb} relevés ajoutés ou corrigés.")
+        return nb
     finally:
         engine.dispose()
 

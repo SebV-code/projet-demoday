@@ -94,7 +94,8 @@ class France(unittest.TestCase):
         pollution.envoyer_vers_neon(moteur, df)
         with moteur.begin() as conn:
             conn.execute(text("INSERT INTO mesures_journalieres VALUES ('CH1','CH','NO2','2026-01-01',5,NULL)"))
-        pollution.envoyer_vers_neon(moteur, df.iloc[:1].assign(moyenne=15.))
+        with patch.object(pollution, "MODE", "complet"):
+            pollution.envoyer_vers_neon(moteur, df.iloc[:1].assign(moyenne=15.))
         with moteur.connect() as conn:
             valeurs = dict(conn.execute(text("SELECT station_code, moyenne FROM mesures_journalieres")).all())
             self.assertEqual(valeurs, {"FR1": 15., "FR2": 10., "CH1": 5.})
@@ -104,6 +105,39 @@ class France(unittest.TestCase):
         with patch.multiple(pollution, connecter_s3=lambda: (None, "test"),
                             lister_fichiers=Mock(return_value=[("E2a", "FR")]),
                             traiter_fichiers=Mock(return_value=(jour, {}, [("x", None)] * 101)),
-                            ecrire_bilan=Mock()), patch.object(pollution, "connecter_db") as db:
+                            jours_manquants=Mock(return_value=pd.DatetimeIndex(jour["date"])),
+                            connecter_db=Mock(), ecrire_bilan=Mock()), patch.object(
+                                pollution, "envoyer_vers_neon") as db:
             self.assertEqual(pollution.main(), 1)
             db.assert_not_called()
+
+
+class LivraisonERA5(unittest.TestCase):
+    def setUp(self):
+        self.debut = date(2026, 12, 1)
+        self.fin = date(2026, 12, 4)
+        self.df = pd.DataFrame([
+            dict(dict.fromkeys(meteo.COLONNES, 1), id=str(ville), date_utc=jour,
+                 hours_in_day="24", accum_hours=24)
+            for jour in pd.date_range(self.debut, periods=3) for ville in meteo.IDS
+        ])
+
+    def test_derniere_heure_absente(self):
+        self.df.loc[197, "accum_hours"] = 23
+        resultat = meteo.jours_publiables(self.df, self.debut, self.fin, False)
+        self.assertEqual(len(resultat), 132)
+        self.assertEqual(resultat.date_utc.max(), "2026-12-02")
+
+    def test_trou_interieur(self):
+        with self.assertRaisesRegex(ValueError, "2026-12-02"):
+            meteo.jours_publiables(self.df.drop(70), self.debut, self.fin, False)
+
+    def test_mois_clos(self):
+        with self.assertRaisesRegex(ValueError, "2026-12-03"):
+            meteo.jours_publiables(self.df.drop(197), self.debut, self.fin, True)
+
+    def test_s3_preserve(self):
+        with patch.object(meteo, "extraire_mois", return_value=self.df.drop(197)),              patch.object(meteo, "lire_csv_fr", return_value=self.df),              patch.object(meteo, "envoyer_dataframe_csv") as envoi:
+            meteo.publier_mois(None, "test", None, None, self.debut, self.fin,
+                               "decembre.csv", False, ("ancien", "etag"))
+            envoi.assert_not_called()

@@ -86,6 +86,13 @@ def connecter_earth_engine():
     if not projet:
         raise RuntimeError("GEE_PROJECT manquant dans le fichier .env")
 
+    # Sur Cloud Run, utiliser l’identité du job. Aucune clé Google à distribuer.
+    if os.getenv("CLOUD_RUN_JOB"):
+        import google.auth
+        identite, _ = google.auth.default()
+        ee.Initialize(credentials=identite, project=projet)
+        return
+
     cle = os.getenv("GEE_SERVICE_ACCOUNT_KEY")
     try:
         if cle:
@@ -260,18 +267,71 @@ def extraire_mois(horaire, points, debut, fin):
 # 5. Programme principal
 # ---------------------------------------------------------------------------
 
-def publier_mois(s3, bucket, horaire, points, debut, fin, cle):
-    """Ne jamais écraser une bonne version par une extraction partielle."""
+def jours_publiables(df, debut, fin, mois_termine):
+    """Accepter un retard en fin de mois courant, jamais un trou entre deux jours."""
+    df = df.copy()
+    # Harmoniser les types reçus par computeFeatures et ceux des anciens CSV.
+    df["date_utc"] = pd.to_datetime(df["date_utc"], utc=True).dt.strftime("%Y-%m-%d")
+    for colonne in ["id", "hours_in_day", "accum_hours"]:
+        df[colonne] = pd.to_numeric(df[colonne], errors="raise")
+
+    dates = pd.date_range(debut, fin, inclusive="left").strftime("%Y-%m-%d")
+    if not df["date_utc"].isin(dates).all() or not df["id"].isin(IDS).all():
+        raise ValueError("Date ou identifiant inattendu dans la réponse ERA5")
+    if df.duplicated(["date_utc", "id"]).any():
+        raise ValueError("Doublon ville/jour dans la réponse ERA5")
+
+    premiere_lacune = None
+    mesures = COLONNES[6:-2]  # température, vent, pression, etc.
+    for jour in dates:
+        lignes = df[df["date_utc"] == jour]
+        absentes = sorted(IDS - set(lignes["id"]))
+        heures = lignes[["hours_in_day", "accum_hours"]]
+        manquantes = lignes[mesures].isna().any(axis=1).sum()
+        if absentes or not heures.eq(24).all().all() or manquantes:
+            detail = (f"{jour} : {len(lignes)}/{len(IDS)} villes, "
+                      f"identifiants absents {absentes[:8]}, "
+                      f"heures {heures.drop_duplicates().to_dict('records')}, "
+                      f"{manquantes} relevé(s) avec valeur manquante")
+            if mois_termine:
+                raise ValueError(f"Mois terminé incomplet. {detail}")
+            print(f"ERA5 en attente. {detail}")
+            if premiere_lacune is None:
+                premiere_lacune = jour
+        elif premiere_lacune is not None:
+            raise ValueError(f"Trou le {premiere_lacune} avant le {jour}. Publication annulée.")
+
+    if premiere_lacune:
+        df = df[df["date_utc"] < premiere_lacune]
+    return df
+
+
+def publier_mois(s3, bucket, horaire, points, debut, fin, cle, termine, precedent):
+    """Réessayer les pannes réseau. Un contrôle de qualité échoué est signalé immédiatement."""
     for essai in range(1, NB_ESSAIS + 1):
         try:
-            df = extraire_mois(horaire, points, debut, fin)
-            if not periode_complete(df, debut, fin):
-                raise ValueError(f"Extraction incomplète pour {cle}")
+            brut = extraire_mois(horaire, points, debut, fin)
+            df = jours_publiables(brut, debut, fin, termine)
+            if df.empty:
+                print(f"{cle} : aucun jour complet disponible, S3 inchangé.")
+                return None
+
+            # Le chargeur privilégie le fichier FR sur l’archive mixte.
+            # Vérifier les deux cas avant de publier une nouvelle version.
+            if precedent:
+                ancien = lire_csv_fr(s3, bucket, *precedent)
+                anciennes_dates = pd.to_datetime(ancien["date_utc"]).dt.date
+                derniere = date.fromisoformat(df["date_utc"].max())
+                if (anciennes_dates > derniere).any():
+                    print(f"{cle} : S3 contient déjà des dates après le {derniere}. Fichier conservé.")
+                    return None
+
+            print(f"{cle} : {len(df)} relevés jusqu’au {df['date_utc'].max()} inclus.")
             return envoyer_dataframe_csv(s3, bucket, cle, df)
-        except (ee.EEException, RequestException, BotoCoreError, ClientError, OSError, ValueError):
+        except (ee.EEException, RequestException, BotoCoreError, ClientError, OSError) as erreur:
             if essai == NB_ESSAIS:
                 raise
-            print(f"Nouvel essai pour {cle} après la tentative {essai}")
+            print(f"Nouvel essai pour {cle} après {type(erreur).__name__}")
             time.sleep(10 * essai)
 
 
@@ -292,6 +352,7 @@ def main():
     if not args.rescan and existe_dans_s3(s3, bucket, CACHE_METEO):
         cache = json.loads(s3.get_object(Bucket=bucket, Key=CACHE_METEO)["Body"].read())
 
+    publies = 0
     valides = {}
     for debut, fin, termine in mois:
         nom = debut.strftime("era5_%Y_%m.csv")
@@ -304,7 +365,11 @@ def main():
 
         # Le mois en cours est recalculé pour récupérer aussi les corrections.
         cle = PREFIXE_METEO + nom
-        etag = publier_mois(s3, bucket, horaire, points, debut, fin, cle)
+        etag = publier_mois(s3, bucket, horaire, points, debut, fin, cle,
+                            termine, fichiers.get(nom))
+        if etag is None:
+            continue
+        publies += 1
         print(f"Mois publié : {cle}")
         if termine:
             valides[cle] = etag
@@ -312,6 +377,7 @@ def main():
     if valides != cache:
         envoyer_octets(s3, bucket, CACHE_METEO, json.dumps(valides).encode())
     print(f"{len(valides)} mois terminés et contrôlés pour {len(IDS)} villes.")
+    return publies
 
 
 if __name__ == "__main__":

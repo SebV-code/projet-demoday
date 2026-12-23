@@ -48,7 +48,8 @@ Recommandations pour les seuils de vigilance par l'OMS (WHO 2021 global air qual
 - [Schéma de la base de données](docs/schema_bdd.md) : tables, liens et reconstruction de la base
 - [Structure SQL de la base](sql/schema.sql) : création des 4 tables (clés et contrôles)
 - [API de prédiction de la pollution](docs/readme_api.md) : Utilisation des modèles entrainés via FastAPI
-- [Extraction quotidienne automatique](docs/automatisation.md) : workflow GitHub Actions, accès utilisés et limites<br>
+- [Automatisation et supervision sur Google Cloud](docs/cloud_run.md) — architecture ETL, Cloud Run Jobs, Cloud Scheduler, déclenchement manuel, journaux et reprise après incident
+- [Maintenance des stations et historique de l'automatisation](docs/automatisation.md)
     
 <p align="center">
 <img src="docs/images/image-1.png" alt="Schéma pollution" width="400">

@@ -5,9 +5,8 @@ Traitement des données brutes EEA (NO2 et O3, France) vers Neon.
 Deux modes, choisis par la variable MODE (section Réglages) :
 - "complet" : lancé une seule fois, traite tout l'historique (E1a 2013-2025
   + E2a de l'année en cours), insère ou corrige les journées disponibles ;
-- "quotidien" : lancé chaque matin, traite les données récentes (E2a) et
-  recalcule les 7 derniers jours, car les réseaux corrigent leurs données
-  pendant environ 24 heures.
+- "quotidien" : insère uniquement les jours UTC sans aucune mesure française,
+  du début de l’historique à hier inclus. Aucun retraitement glissant.
 
 Dans les deux modes, le script :
 1. lit les fichiers bruts horaires sur S3 (un fichier par capteur) ;
@@ -33,7 +32,7 @@ import sys
 
 import pandas as pd
 from botocore.exceptions import ClientError
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.dialects.postgresql import insert
 
 from db_utils import connecter_db
@@ -41,13 +40,8 @@ from s3_utils import connecter_s3, lister_cles, lire_parquet_s3
 from config import PAYS, POLLUANTS, PREFIXES_EEA
 
 # %% Réglages
-MODE = "quotidien"  # "complet" : une seule fois (E1a + E2a) ; "quotidien" : chaque matin (E2a)
-
-# Fichiers bruts sur S3 (bucket air-meteo-jedha-nd), voir docs/extraction.md
-JEUX_PAR_MODE = {
-    "complet": ["E1a", "E2a"],
-    "quotidien": ["E2a"],
-}
+MODE = "quotidien"
+DEBUT_HISTORIQUE = "2013-01-01"
 
 
 CODES_VALIDES = [1, 2, 3, 4]  # le code 4 porte toutes les mesures valides d'O3
@@ -63,7 +57,6 @@ BORNES = {  # µg/m³ (minimum, maximum) par code de polluant
     # min = -3 : seules 0,01 % des heures 2026 sont sous -2,7, arrondi à l'entier inférieur
     7: (-3, 500),
 }
-JOURS_A_RECALCULER = 7  # fenêtre recalculée chaque matin sur 7 jours glissants
 # horodatages EEA en UTC+1 ; tout est converti en UTC, comme la météo
 DECALAGE_EEA = pd.Timedelta(hours=1)
 SEUIL_INACTIF_H = 48  # au-delà, un capteur est signalé comme inactif
@@ -94,10 +87,26 @@ COLONNES_UTILES = [
 
 
 # %% Lecture sur S3
-def lister_fichiers(s3, bucket):
-    """Renvoie les fichiers à traiter selon le MODE, sous forme de paires (jeu, clé S3)."""
+def jours_manquants(moteur, maintenant):
+    """Comparer toutes les dates françaises au calendrier, y compris les trous anciens."""
+    # Aujourd’hui est encore en cours. Les bornes sont en UTC, comme les mesures.
+    fin = maintenant.normalize()
+    calendrier = pd.date_range(DEBUT_HISTORIQUE, fin, inclusive="left")
+    with moteur.connect() as conn:
+        if not inspect(conn).has_table(TABLE_NEON):
+            return calendrier
+        # Une seule date par jour transite depuis Neon, pas les mesures des stations.
+        dates = conn.execute(text("""
+            SELECT DISTINCT date FROM mesures_journalieres
+            WHERE code_pays = :pays AND date >= :debut AND date < :fin
+        """), {"pays": PAYS, "debut": calendrier[0].date(), "fin": fin.date()}).scalars().all()
+    return calendrier.difference(pd.DatetimeIndex(dates))
+
+
+def lister_fichiers(s3, bucket, jeux):
+    """Une clé S3 par fichier Parquet français du ou des jeux demandés."""
     fichiers = []
-    for jeu in JEUX_PAR_MODE[MODE]:
+    for jeu in jeux:
         prefixe = PREFIXES_EEA[jeu] + PAYS + "/"
         for cle in sorted(lister_cles(s3, bucket, prefixe)):
             if cle.endswith(".parquet"):
@@ -241,15 +250,18 @@ def agreger_date(df):
 
 
 # %% Traitement de tous les fichiers
-def heures_utiles(brut, maintenant):
-    """Aligner les heures EEA sur les dates UTC utilisées par la météo."""
+def heures_utiles(brut, maintenant, jours=None):
+    """Convertir en UTC et conserver les heures utiles au calcul de chaque jour."""
     brut["Start"] = brut["Start"] - DECALAGE_EEA
     brut["End"] = brut["End"] - DECALAGE_EEA
-    if MODE == "complet":
+    if jours is None:
         return brut
-    # Garder 7 heures de la veille pour calculer la première fenêtre O3.
-    debut = maintenant.normalize() - pd.Timedelta(days=JOURS_A_RECALCULER, hours=7)
-    return brut[brut["Start"] >= debut]
+
+    # Exemple : pour le 13, l’ozone nécessite aussi le 12 à partir de 17 h.
+    # Les sept heures de contexte ne seront jamais elles-mêmes publiées.
+    dates = brut["Start"].dt.normalize()
+    veille = dates.isin(jours - pd.Timedelta(days=1)) & (brut["Start"].dt.hour >= 17)
+    return brut[dates.isin(jours) | veille]
 
 
 def verifier_activite(propre, maintenant, nom, inactifs):
@@ -263,7 +275,7 @@ def verifier_activite(propre, maintenant, nom, inactifs):
         inactifs.append((nom, ecart))
 
 
-def traiter_fichiers(s3, bucket, fichiers, maintenant):
+def traiter_fichiers(s3, bucket, fichiers, maintenant, jours=None):
     """Lit sur S3, contrôle, nettoie et agrège chaque fichier.
     Renvoie la table journalière (E1a et E2a réunis), les totaux du bilan
     et la liste des capteurs inactifs."""
@@ -284,32 +296,32 @@ def traiter_fichiers(s3, bucket, fichiers, maintenant):
             logger.warning(f"Fichier écarté {jeu} {nom} : {erreur}")
             continue
 
-        brut = heures_utiles(brut, maintenant)
+        # Évaluer l’activité sur les observations récentes, indépendamment
+        # des jours à rattraper. Une lacune ancienne ne signifie pas une panne.
+        if jeu == "E2a":
+            limite = maintenant - pd.Timedelta(hours=SEUIL_INACTIF_H + 24)
+            recentes = brut[brut["Start"] >= limite + DECALAGE_EEA].copy()
+            if recentes.empty:
+                inactifs.append((nom, None))
+            else:
+                recentes = heures_utiles(recentes, maintenant)
+                valides, _ = nettoyer_heures(recentes, maintenant)
+                verifier_activite(valides, maintenant, nom, inactifs)
+
+        brut = heures_utiles(brut, maintenant, jours)
         if brut.empty:
-            inactifs.append((nom, None))
             continue
         propre, compteurs = nettoyer_heures(brut, maintenant)
         totaux.update(compteurs)
-        if jeu == "E2a":
-            verifier_activite(propre, maintenant, nom, inactifs)
         if propre.empty:
             continue
-        jours = agreger_date(propre)
-        tables.append(jours)
+        resultat = agreger_date(propre)
+        if jours is not None:
+            resultat = resultat[resultat["date"].isin(jours)]
+        tables.append(resultat)
 
     journalier = pd.concat(tables, ignore_index=True) if tables else pd.DataFrame()
     return journalier, totaux, inactifs
-
-
-# %% Fenêtre des derniers jours
-def garder_derniers_jours(journalier, maintenant):
-    """Garde les JOURS_A_RECALCULER derniers jours, sans le jour en cours."""
-    if journalier.empty:
-        return journalier
-    aujourdhui = maintenant.normalize()
-    debut = aujourdhui - pd.Timedelta(days=JOURS_A_RECALCULER)
-    fenetre = (journalier["date"] >= debut) & (journalier["date"] < aujourdhui)
-    return journalier[fenetre]
 
 
 # %% Bilan
@@ -361,11 +373,6 @@ def ecrire_bilan(totaux, inactifs, fenetre):
             raison = (
                 "tous les fichiers ont été écartés (voir les avertissements ci-dessus)"
             )
-        elif MODE == "quotidien":
-            raison = (
-                f"aucun jour avec {HEURES_MIN} heures valides dans les "
-                f"{JOURS_A_RECALCULER} derniers jours : fichiers S3 pas à jour ?"
-            )
         else:
             raison = f"aucun jour avec au moins {HEURES_MIN} heures valides"
         logger.error(f"Aucune ligne à envoyer : {raison}")
@@ -403,6 +410,12 @@ def upsert_pollution(table, conn, colonnes, donnees):
     """Pandas appelle cette fonction une fois par lot de lignes."""
     lignes = [dict(zip(colonnes, valeurs)) for valeurs in donnees]
     requete = insert(table.table).values(lignes)
+    if MODE == "quotidien":
+        # Même si deux exécutions se chevauchent, aucune mesure existante
+        # ne doit être écrasée par une tentative de rattrapage.
+        conn.execute(requete.on_conflict_do_nothing())
+        return
+
     # La clé primaire correspond à une station, un polluant et une date.
     # Une mesure absente du lot conserve sa valeur précédente.
     conn.execute(requete.on_conflict_do_update(
@@ -440,50 +453,75 @@ def envoyer_vers_neon(moteur, a_envoyer):
             method=upsert_pollution, chunksize=5000,
         )
     logger.info(f"Neon : {len(lignes)} lignes traitées")
+    return len(lignes)
 
 
-# %% Lancement
-def main():
-    maintenant = pd.Timestamp.now(tz="UTC").tz_localize(None)
-    if MODE not in JEUX_PAR_MODE:
-        raise ValueError(f"MODE inconnu : {MODE} (attendu : complet ou quotidien)")
-    logger.info(
-        f"Début du traitement en mode {MODE}, heure de lancement UTC : {maintenant}"
-    )
+def resumer_dates(dates):
+    """Limiter le volume du journal lors d’une première installation."""
+    extrait = ", ".join(dates[:15].strftime("%Y-%m-%d"))
+    if len(dates) > 15:
+        extrait += f" … jusqu’au {dates[-1].date()}"
+    return extrait
 
-    # 1. Connexion à S3 et liste des fichiers à lire, selon le MODE
-    s3, bucket = connecter_s3()
-    fichiers = lister_fichiers(s3, bucket)
-    if not fichiers:
-        logger.error(f"Aucun fichier trouvé sur S3 pour {JEUX_PAR_MODE[MODE]}")
-        return 1
-    for jeu in JEUX_PAR_MODE[MODE]:
-        nombre = len([cle for j, cle in fichiers if j == jeu])
-        logger.info(f"{jeu} : {nombre} fichiers trouvés")
 
-    # 2. Lecture, nettoyage, moyennes journalières : une seule table pour tous les jeux
-    journalier, totaux, inactifs = traiter_fichiers(s3, bucket, fichiers, maintenant)
-
-    # 3. À envoyer : les 7 derniers jours en quotidien, tout en complet (sauf aujourd'hui)
+def charger(moteur, maintenant, stats=None):
+    jours = None  # En mode complet, traiter les deux sources sans filtre de dates.
     if MODE == "quotidien":
-        a_envoyer = garder_derniers_jours(journalier, maintenant)
-    elif journalier.empty:
-        a_envoyer = journalier
-    else:
-        a_envoyer = journalier[journalier["date"] < maintenant.normalize()]
-    ecrire_bilan(totaux, inactifs, a_envoyer)
+        jours = jours_manquants(moteur, maintenant)
+        if jours.empty:
+            logger.info("France à jour jusqu’à hier inclus. Aucun Parquet à lire.")
+            return 0
+        logger.info(f"{len(jours)} jour(s) à rattraper : {resumer_dates(jours)}")
 
-    # 4. Envoi vers Neon (la table n'est pas touchée si rien n'est à envoyer)
-    # Déclencher l’alerte AVANT toute écriture. Une panne générale du réseau
-    # de capteurs ne doit pas être publiée comme une journée ordinaire.
-    if a_envoyer.empty or len(inactifs) > MAX_CAPTEURS_INACTIFS:
+    s3, bucket = connecter_s3()
+    jeux = ["E1a", "E2a"] if jours is None else ["E2a"]
+    fichiers = lister_fichiers(s3, bucket, jeux)
+    journalier, totaux, inactifs = traiter_fichiers(s3, bucket, fichiers, maintenant, jours)
+
+    if jours is not None:
+        # E2a peut encore couvrir la fin de l’année précédente. Ne télécharger
+        # E1a que pour les anciennes dates que le jeu récent ne fournit pas.
+        anciennes = jours[jours.year < maintenant.year]
+        if not journalier.empty:
+            anciennes = anciennes.difference(journalier["date"])
+        if not anciennes.empty:
+            logger.info(f"Recherche dans les archives E1a : {resumer_dates(anciennes)}")
+            archives = lister_fichiers(s3, bucket, ["E1a"])
+            historique, bilan, _ = traiter_fichiers(s3, bucket, archives, maintenant, anciennes)
+            totaux.update(bilan)
+            journalier = pd.concat([journalier, historique], ignore_index=True)
+    elif not journalier.empty:
+        journalier = journalier[journalier["date"] < maintenant.normalize()]
+
+    ecrire_bilan(totaux, inactifs, journalier)
+    if journalier.empty or len(inactifs) > MAX_CAPTEURS_INACTIFS:
         return 1
+    if jours is not None and totaux["fichiers_ecartes"]:
+        # Une journée partiellement publiée ne serait plus détectée demain.
+        logger.error("Parquet écarté. Rattrapage annulé pour éviter un chargement partiel.")
+        return 1
+
+    nb = envoyer_vers_neon(moteur, journalier)
+    if stats is not None:
+        stats["lignes"] = nb
+    if jours is not None:
+        absents = jours.difference(journalier["date"])
+        logger.info(f"{len(jours) - len(absents)} journée(s) traitée(s).")
+        if not absents.empty:
+            logger.warning(f"Sans mesure exploitable, à réessayer : {resumer_dates(absents)}")
+    return 0
+
+
+def main():
+    if MODE not in ("complet", "quotidien"):
+        raise ValueError(f"MODE inconnu : {MODE}")
+    maintenant = pd.Timestamp.now(tz="UTC").tz_localize(None)
+    logger.info(f"Traitement France en mode {MODE}, lancement UTC : {maintenant}")
     moteur = connecter_db()
     try:
-        envoyer_vers_neon(moteur, a_envoyer)
+        return charger(moteur, maintenant)
     finally:
         moteur.dispose()
-    return 0
 
 
 if __name__ == "__main__":
