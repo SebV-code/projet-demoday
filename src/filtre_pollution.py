@@ -1,12 +1,12 @@
 """
 filtre_pollution.py
-Traitement des données brutes EEA (NO2 et O3, France et Suisse) vers Neon.
+Traitement des données brutes EEA (NO2 et O3, France) vers Neon.
 
 Deux modes, choisis par la variable MODE (section Réglages) :
 - "complet" : lancé une seule fois, traite tout l'historique (E1a 2013-2025
-  + E2a de l'année en cours), vide la table puis la recharge entièrement ;
+  + E2a de l'année en cours), insère ou corrige les journées disponibles ;
 - "quotidien" : lancé chaque matin, traite les données récentes (E2a) et
-  remplace les 7 derniers jours, car les réseaux corrigent leurs données
+  recalcule les 7 derniers jours, car les réseaux corrigent leurs données
   pendant environ 24 heures.
 
 Dans les deux modes, le script :
@@ -26,7 +26,7 @@ Lancement, depuis la racine du dépôt :
 """
 
 # %% Imports
-import io
+from collections import Counter
 import logging
 import os
 import sys
@@ -34,28 +34,22 @@ import sys
 import pandas as pd
 from botocore.exceptions import ClientError
 from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import insert
 
 from db_utils import connecter_db
-from s3_utils import connecter_s3, lister_cles
+from s3_utils import connecter_s3, lister_cles, lire_parquet_s3
+from config import PAYS, POLLUANTS, PREFIXES_EEA
 
 # %% Réglages
 MODE = "quotidien"  # "complet" : une seule fois (E1a + E2a) ; "quotidien" : chaque matin (E2a)
 
 # Fichiers bruts sur S3 (bucket air-meteo-jedha-nd), voir docs/extraction.md
-JEUX = {
-    "E1a": ["data/raw/FR/", "data/raw/CH/"],  # vérifiées, 2013-2025
-    "E2a": [
-        "data/raw/eea_non_verifiees/FR/",
-        "data/raw/eea_non_verifiees/CH/",
-    ],  # année en cours
-}
 JEUX_PAR_MODE = {
     "complet": ["E1a", "E2a"],
     "quotidien": ["E2a"],
 }
 
 
-POLLUANTS = {8: "NO2", 7: "O3"}  # codes EEA -> noms
 CODES_VALIDES = [1, 2, 3, 4]  # le code 4 porte toutes les mesures valides d'O3
 HEURES_MIN = 18  # un jour compte s'il a au moins 18 heures valides
 # maximum journalier de la moyenne glissante sur 8 h (directive 2008/50/CE, annexe VII)
@@ -104,17 +98,11 @@ def lister_fichiers(s3, bucket):
     """Renvoie les fichiers à traiter selon le MODE, sous forme de paires (jeu, clé S3)."""
     fichiers = []
     for jeu in JEUX_PAR_MODE[MODE]:
-        for prefixe in JEUX[jeu]:
-            for cle in sorted(lister_cles(s3, bucket, prefixe)):
-                if cle.endswith(".parquet"):
-                    fichiers.append((jeu, cle))
+        prefixe = PREFIXES_EEA[jeu] + PAYS + "/"
+        for cle in sorted(lister_cles(s3, bucket, prefixe)):
+            if cle.endswith(".parquet"):
+                fichiers.append((jeu, cle))
     return fichiers
-
-
-def lire_parquet_s3(s3, bucket, cle):
-    """Lit un fichier parquet de S3 directement en mémoire, sans l'écrire sur le disque."""
-    objet = s3.get_object(Bucket=bucket, Key=cle)
-    return pd.read_parquet(io.BytesIO(objet["Body"].read()))
 
 
 # %% Contrôles d'un fichier
@@ -128,6 +116,11 @@ def controler_fichier(df):
     if df.empty:
         raise ValueError("fichier vide")
 
+    # Un fichier représente un seul capteur. Vérifier aussi son contenu,
+    # car une clé S3 sous FR/ ne suffit pas à garantir le pays des mesures.
+    points = df["Samplingpoint"]
+    if points.nunique() != 1 or not points.str.startswith(PAYS + "/SPO-FR", na=False).all():
+        raise ValueError("capteur absent, mixte ou hors de France")
     if not (df["Unit"] == "ug.m-3").all():
         raise ValueError("unité inattendue")
 
@@ -196,11 +189,16 @@ def max_moyenne_8h(df):
     """O3 : maximum journalier de la moyenne glissante sur 8 heures, par date.
     Chaque moyenne sur 8 h est rattachée au jour de sa dernière heure : la première
     d'un jour va de 17 h la veille à 1 h, la dernière de 16 h à 24 h."""
-    # Une ligne par heure, y compris les heures manquantes (vides)
-    heures = df.set_index("Start")["Value"].sort_index().asfreq("h")
-    moyennes_8h = heures.rolling(8, min_periods=HEURES_MIN_8H).mean()
-    par_jour = moyennes_8h.groupby(moyennes_8h.index.floor("D")).agg(["max", "count"])
-    return par_jour.loc[par_jour["count"] >= MOYENNES_8H_MIN, "max"]
+    heures = df.set_index("Start")["Value"].sort_index()
+    # Si 14 h manque, ajouter une case vide. Sinon 8 observations pourraient
+    # couvrir 9 heures et fausser le maximum de la journée.
+    heures = heures.asfreq("h")
+    moyennes = heures.rolling(window=8, min_periods=HEURES_MIN_8H).mean()
+    # count ignore les fenêtres invalides, contrairement à size.
+    dates = moyennes.index.floor("D")
+    bilan = moyennes.groupby(dates).agg(["max", "count"])
+    jours_valides = bilan["count"] >= MOYENNES_8H_MIN
+    return bilan.loc[jours_valides, "max"]
 
 
 def agreger_date(df):
@@ -214,18 +212,12 @@ def agreger_date(df):
         .agg(moyenne="mean", nb_heures="count")
         .reset_index()
     )
-    jours = jours[jours["nb_heures"] >= HEURES_MIN]
+    jours = jours[jours["nb_heures"] >= HEURES_MIN].copy()
 
-    jours["code_pays"] = jours["Samplingpoint"].str.split("/").str[0].astype("str")
-    jours["station_code"] = (
-        jours["Samplingpoint"]
-        .str.split("/")
-        .str[1]
-        .str.replace("SPO-", "")
-        .str.split("_")
-        .str[0]
-        .astype("str")
-    )
+    # FR/SPO-FR01016_8 → FR01016. Le suffixe identifie le capteur.
+    jours["code_pays"] = PAYS
+    noms = jours["Samplingpoint"].str.split("/").str[-1]
+    jours["station_code"] = noms.str.removeprefix("SPO-").str.split("_").str[0]
     jours["polluant"] = jours["Pollutant"].map(POLLUANTS)
 
     # O3 seulement : maximum journalier de la moyenne glissante sur 8 h (vide pour le NO2)
@@ -249,12 +241,34 @@ def agreger_date(df):
 
 
 # %% Traitement de tous les fichiers
+def heures_utiles(brut, maintenant):
+    """Aligner les heures EEA sur les dates UTC utilisées par la météo."""
+    brut["Start"] = brut["Start"] - DECALAGE_EEA
+    brut["End"] = brut["End"] - DECALAGE_EEA
+    if MODE == "complet":
+        return brut
+    # Garder 7 heures de la veille pour calculer la première fenêtre O3.
+    debut = maintenant.normalize() - pd.Timedelta(days=JOURS_A_RECALCULER, hours=7)
+    return brut[brut["Start"] >= debut]
+
+
+def verifier_activite(propre, maintenant, nom, inactifs):
+    """Un capteur sans mesure récente doit apparaître dans le bilan."""
+    derniere = propre["Start"].max()
+    if pd.isna(derniere):
+        inactifs.append((nom, None))
+        return
+    ecart = (maintenant - derniere).total_seconds() / 3600
+    if ecart > SEUIL_INACTIF_H:
+        inactifs.append((nom, ecart))
+
+
 def traiter_fichiers(s3, bucket, fichiers, maintenant):
     """Lit sur S3, contrôle, nettoie et agrège chaque fichier.
     Renvoie la table journalière (E1a et E2a réunis), les totaux du bilan
     et la liste des capteurs inactifs."""
     tables = []
-    totaux = {"fichiers_lus": 0, "fichiers_ecartes": 0}
+    totaux = Counter(fichiers_lus=0, fichiers_ecartes=0)
     inactifs = []
 
     for jeu, cle in fichiers:
@@ -270,37 +284,16 @@ def traiter_fichiers(s3, bucket, fichiers, maintenant):
             logger.warning(f"Fichier écarté {jeu} {nom} : {erreur}")
             continue
 
-        # Passage en UTC, comme la météo (les horodatages EEA sont en UTC+1)
-        brut["Start"] = brut["Start"] - DECALAGE_EEA
-        brut["End"] = brut["End"] - DECALAGE_EEA
-
-        # En quotidien, on ne garde que les heures de la fenêtre, plus 7 heures avant
-        # (la première moyenne sur 8 h d'un jour commence à 17 h la veille)
-        if MODE == "quotidien":
-            debut = maintenant.normalize() - pd.Timedelta(
-                days=JOURS_A_RECALCULER, hours=7
-            )
-            brut = brut[brut["Start"] >= debut]
-            if brut.empty:  # aucune heure récente : capteur inactif
-                inactifs.append((nom, None))  # aucune heure dans la fenêtre
-                continue
-
-        # 2. Nettoyage des heures, et addition des compteurs de chaque règle
+        brut = heures_utiles(brut, maintenant)
+        if brut.empty:
+            inactifs.append((nom, None))
+            continue
         propre, compteurs = nettoyer_heures(brut, maintenant)
-        for regle, nombre in compteurs.items():
-            totaux[regle] = totaux.get(regle, 0) + nombre
-
-        # 3. Capteur inactif : seulement pour l'année en cours (E2a)
+        totaux.update(compteurs)
         if jeu == "E2a":
-            derniere = propre["Start"].max()
-            if pd.isna(derniere):
-                inactifs.append((nom, None))
-            else:
-                ecart_h = (maintenant - derniere).total_seconds() / 3600
-                if ecart_h > SEUIL_INACTIF_H:
-                    inactifs.append((nom, ecart_h))
-
-        # 4. Moyennes journalières de ce capteur
+            verifier_activite(propre, maintenant, nom, inactifs)
+        if propre.empty:
+            continue
         jours = agreger_date(propre)
         tables.append(jours)
 
@@ -406,15 +399,24 @@ CREATE TABLE IF NOT EXISTS {TABLE_NEON} (
 """
 
 
-def envoyer_vers_neon(moteur, a_envoyer, maintenant):
-    """Écrit les lignes dans Neon en une seule transaction (tout ou rien).
-    Quotidien : remplace les jours de la fenêtre. Complet : remplace toute la table."""
-    if a_envoyer.empty:
-        logger.error(
-            "Rien n'est envoyé à Neon : aucune ligne, la table n'est pas touchée"
-        )
-        return
+def upsert_pollution(table, conn, colonnes, donnees):
+    """Pandas appelle cette fonction une fois par lot de lignes."""
+    lignes = [dict(zip(colonnes, valeurs)) for valeurs in donnees]
+    requete = insert(table.table).values(lignes)
+    # La clé primaire correspond à une station, un polluant et une date.
+    # Une mesure absente du lot conserve sa valeur précédente.
+    conn.execute(requete.on_conflict_do_update(
+        index_elements=["station_code", "polluant", "date"],
+        set_={"moyenne": requete.excluded.moyenne,
+              "max_moyenne_glissante_8h": requete.excluded.max_moyenne_glissante_8h},
+        where=table.table.c.code_pays == PAYS,
+    ))
 
+
+def envoyer_vers_neon(moteur, a_envoyer):
+    """Les modes complet et quotidien utilisent la même écriture sans suppression."""
+    if not a_envoyer["code_pays"].eq(PAYS).all():
+        raise ValueError("pays inattendu avant écriture")
     lignes = a_envoyer[COLONNES_NEON].copy()
     lignes["date"] = lignes["date"].dt.date  # horodatage à minuit -> vraie date
 
@@ -430,31 +432,14 @@ def envoyer_vers_neon(moteur, a_envoyer, maintenant):
             ["moyenne", "max_moyenne_glissante_8h"]
         ].mean()
 
-    aujourdhui = maintenant.normalize()
-    debut = aujourdhui - pd.Timedelta(days=JOURS_A_RECALCULER)
-
+    # En cas d’échec, la transaction annule aussi les lots précédents.
     with moteur.begin() as connexion:
         connexion.execute(text(CREATION_TABLE))
-        if MODE == "quotidien":
-            resultat = connexion.execute(
-                text(f"DELETE FROM {TABLE_NEON} WHERE date >= :debut AND date < :fin"),
-                {"debut": debut.date(), "fin": aujourdhui.date()},
-            )
-            logger.info(f"Neon : {resultat.rowcount} lignes de la fenêtre supprimées")
-        elif MODE == "complet":
-            connexion.execute(text(f"TRUNCATE TABLE {TABLE_NEON}"))
-            logger.info("Neon : table vidée avant le chargement complet")
-        else:
-            raise ValueError(f"MODE inconnu : {MODE}")
         lignes.to_sql(
-            TABLE_NEON,
-            connexion,
-            if_exists="append",
-            index=False,
-            method="multi",
-            chunksize=5000,
+            TABLE_NEON, connexion, if_exists="append", index=False,
+            method=upsert_pollution, chunksize=5000,
         )
-    logger.info(f"Neon : {len(lignes)} lignes écrites dans {TABLE_NEON}")
+    logger.info(f"Neon : {len(lignes)} lignes traitées")
 
 
 # %% Lancement
@@ -489,14 +474,15 @@ def main():
     ecrire_bilan(totaux, inactifs, a_envoyer)
 
     # 4. Envoi vers Neon (la table n'est pas touchée si rien n'est à envoyer)
-    moteur = connecter_db()
-    envoyer_vers_neon(moteur, a_envoyer, maintenant)
-
-    # Code de sortie : 1 si rien n'a été écrit dans Neon
-    # ou si trop de capteurs sont inactifs (utile en lancement
-    # automatique, par exemple avec GitHub Actions)
+    # Déclencher l’alerte AVANT toute écriture. Une panne générale du réseau
+    # de capteurs ne doit pas être publiée comme une journée ordinaire.
     if a_envoyer.empty or len(inactifs) > MAX_CAPTEURS_INACTIFS:
         return 1
+    moteur = connecter_db()
+    try:
+        envoyer_vers_neon(moteur, a_envoyer)
+    finally:
+        moteur.dispose()
     return 0
 
 

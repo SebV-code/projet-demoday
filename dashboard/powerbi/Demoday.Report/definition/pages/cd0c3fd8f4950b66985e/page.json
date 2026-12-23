@@ -1,10 +1,15 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.2.0/schema.json",
   "name": "cd0c3fd8f4950b66985e",
   "displayName": "Vue d'ensemble",
   "displayOption": "FitToPage",
   "height": 1080,
   "width": 1920,
+  "pageBinding": {
+    "name": "18d89d9c16c3a6d69653",
+    "type": "Default",
+    "parameters": []
+  },
   "objects": {
     "outspacePane": [
       {
@@ -28,32 +33,12 @@
     },
     {
       "source": "37566ece146b4ee39ecd",
-      "target": "f17c756df2a71a7d4e1e",
-      "type": "DataFilter"
-    },
-    {
-      "source": "37566ece146b4ee39ecd",
-      "target": "3251f9bb279f7163b6e1",
-      "type": "DataFilter"
-    },
-    {
-      "source": "37566ece146b4ee39ecd",
       "target": "528583ab2b907b8cc216",
       "type": "DataFilter"
     },
     {
       "source": "feb1851a6c0171fd47ed",
       "target": "37566ece146b4ee39ecd",
-      "type": "DataFilter"
-    },
-    {
-      "source": "feb1851a6c0171fd47ed",
-      "target": "f17c756df2a71a7d4e1e",
-      "type": "DataFilter"
-    },
-    {
-      "source": "feb1851a6c0171fd47ed",
-      "target": "3251f9bb279f7163b6e1",
       "type": "DataFilter"
     },
     {

@@ -1,16 +1,16 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "feb1851a6c0171fd47ed",
   "position": {
-    "x": 20,
-    "y": 230,
+    "x": 19.904306220095695,
+    "y": 234.25837320574163,
     "z": 0,
-    "height": 820,
-    "width": 1240,
+    "height": 817.60765550239239,
+    "width": 1240.1913875598086,
     "tabOrder": 0
   },
   "visual": {
-    "visualType": "map",
+    "visualType": "azureMap",
     "query": {
       "queryState": {
         "Size": {
@@ -192,7 +192,145 @@
             "centerLongitude": {
               "expr": {
                 "Literal": {
-                  "Value": "2.452850000000012D"
+                  "Value": "2.4131500000000017D"
+                }
+              }
+            },
+            "defaultStyle": {
+              "expr": {
+                "Literal": {
+                  "Value": "'road'"
+                }
+              }
+            },
+            "showStylePicker": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showNavigationControls": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showSelectionControl": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "zoom": {
+              "expr": {
+                "Literal": {
+                  "Value": "5.25D"
+                }
+              }
+            },
+            "showRoadDetails": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "showLabels": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "worldWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showBuildingFootprints": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showAdminDistrict2Borders": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "bubbleLayer": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "bubbleRadius": {
+              "expr": {
+                "Literal": {
+                  "Value": "6L"
+                }
+              }
+            },
+            "minBubbleRadius": {
+              "expr": {
+                "Literal": {
+                  "Value": "6L"
+                }
+              }
+            },
+            "maxRadius": {
+              "expr": {
+                "Literal": {
+                  "Value": "21L"
+                }
+              }
+            },
+            "bubbleStrokeWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "1L"
+                }
+              }
+            },
+            "autoStrokeColor": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "layerPosition": {
+              "expr": {
+                "Literal": {
+                  "Value": "''"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "traffic": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
                 }
               }
             }
@@ -245,6 +383,46 @@
             }
           }
         }
+      ],
+      "border": [
+        {
+          "properties": {
+            "radius": {
+              "expr": {
+                "Literal": {
+                  "Value": "20D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "shadowSpread": {
+              "expr": {
+                "Literal": {
+                  "Value": "9D"
+                }
+              }
+            },
+            "shadowBlur": {
+              "expr": {
+                "Literal": {
+                  "Value": "9D"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "drillFilterOtherVisuals": true
@@ -252,7 +430,7 @@
   "filterConfig": {
     "filters": [
       {
-        "name": "a2d2bca28abc6e31a1b2",
+        "name": "e5c3da5f8c00aa40b06e",
         "field": {
           "Measure": {
             "Expression": {
@@ -266,7 +444,7 @@
         "type": "Advanced"
       },
       {
-        "name": "4230f2ee91372aa95183",
+        "name": "3a7a8fcfb1242d76ae38",
         "field": {
           "Aggregation": {
             "Expression": {
@@ -285,7 +463,7 @@
         "type": "Advanced"
       },
       {
-        "name": "34e7be33cf08307d6a5d",
+        "name": "500f9340b8d76b529625",
         "field": {
           "Aggregation": {
             "Expression": {
@@ -304,7 +482,7 @@
         "type": "Advanced"
       },
       {
-        "name": "519e5f6e17004b592c74",
+        "name": "7684f6b068c4480848a5",
         "field": {
           "Column": {
             "Expression": {
@@ -318,7 +496,7 @@
         "type": "Advanced"
       },
       {
-        "name": "ddabfe1661cf44a042a6",
+        "name": "6883e3cf5d7d5421c93d",
         "field": {
           "Column": {
             "Expression": {

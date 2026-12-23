@@ -20,23 +20,20 @@ import requests
 
 from s3_utils import connecter_s3, envoyer_octets, existe_dans_s3
 
-ZENODO_RECORD = "17085064"
-NOM_FICHIER = "EEA_stations_meta_table.parquet"
-URL = f"https://zenodo.org/records/{ZENODO_RECORD}/files/{NOM_FICHIER}?download=1"
-CLE_S3 = f"data/raw/metadata/{NOM_FICHIER}"
+from config import CLE_METADONNEES, URL_ZENODO
 
 
 def main():
     s3, bucket = connecter_s3()
 
     # 1. Déjà présent ? On s'arrête (le script peut être relancé sans risque)
-    if existe_dans_s3(s3, bucket, CLE_S3):
-        print("Déjà présent dans S3 :", CLE_S3)
+    if existe_dans_s3(s3, bucket, CLE_METADONNEES):
+        print("Déjà présent dans S3 :", CLE_METADONNEES)
         return
 
     # 2. Téléchargement depuis Zenodo
-    print("Téléchargement :", URL)
-    reponse = requests.get(URL, timeout=120)
+    print("Téléchargement :", URL_ZENODO)
+    reponse = requests.get(URL_ZENODO, timeout=120)
     reponse.raise_for_status()   # erreur claire si Zenodo répond 404, 500…
     contenu = reponse.content
 
@@ -46,8 +43,8 @@ def main():
         raise ValueError("Le fichier reçu n'est pas un parquet valide : envoi annulé.")
 
     # 4. Envoi dans S3
-    envoyer_octets(s3, bucket, CLE_S3, contenu)
-    print(f"Envoyé dans S3 : {CLE_S3} ({len(contenu) / 1000:.1f} kB)")
+    envoyer_octets(s3, bucket, CLE_METADONNEES, contenu)
+    print(f"Envoyé dans S3 : {CLE_METADONNEES} ({len(contenu) / 1000:.1f} kB)")
 
 
 if __name__ == "__main__":

@@ -11,7 +11,9 @@ Les identifiants sont lus dans le fichier .env (jamais écrits dans le code) :
 import io
 import os
 
+import pandas as pd
 import boto3
+from config import ARCHIVES, PREFIXE_METEO, PAYS
 from botocore.exceptions import ClientError
 from dotenv import find_dotenv, load_dotenv
 
@@ -47,27 +49,52 @@ def existe_dans_s3(s3, bucket, cle):
         raise   # autre problème (droits, réseau…) : on ne le cache pas
 
 
-def lister_cles(s3, bucket, prefixe):
-    """Ensemble des noms de fichiers (clés) présents sous un préfixe.
-
-    S3 renvoie au plus 1000 clés par réponse : le "paginator" enchaîne
-    les réponses automatiquement. Plus rapide que d'interroger S3 fichier par fichier.
-    """
-    cles = set()
-    paginator = s3.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=bucket, Prefix=prefixe):
+def lister_objets(s3, bucket, prefixe):
+    """Associe chaque clé à son ETag sans télécharger le contenu."""
+    objets = {}
+    # S3 renvoie au maximum 1 000 objets par page.
+    pages = s3.get_paginator("list_objects_v2")
+    for page in pages.paginate(Bucket=bucket, Prefix=prefixe):
         for objet in page.get("Contents", []):
-            cles.add(objet["Key"])
-    return cles
+            objets[objet["Key"]] = objet["ETag"]
+    return objets
+
+
+def lister_cles(s3, bucket, prefixe):
+    return set(lister_objets(s3, bucket, prefixe))
+
+
+def inventaire_meteo(s3, bucket):
+    """Une seule source par mois, même pendant la transition vers la France."""
+    fichiers = {}
+    for prefixe in (ARCHIVES, PREFIXE_METEO):
+        for cle, etag in lister_objets(s3, bucket, prefixe).items():
+            nom = cle.removeprefix(prefixe)
+            if nom.startswith("era5_") and nom.endswith(".csv") and "/" not in nom:
+                fichiers[nom] = (cle, etag)
+    return fichiers
+
+
+def lire_parquet_s3(s3, bucket, cle):
+    """Le fichier reste en mémoire. Aucun fichier temporaire à nettoyer."""
+    objet = s3.get_object(Bucket=bucket, Key=cle)
+    return pd.read_parquet(io.BytesIO(objet["Body"].read()))
+
+
+def lire_csv_fr(s3, bucket, cle, etag):
+    # Si le fichier change pendant le traitement, S3 refuse la lecture.
+    # Ainsi, on ne mémorise jamais le mauvais ETag dans Neon.
+    objet = s3.get_object(Bucket=bucket, Key=cle, IfMatch=etag)
+    df = pd.read_csv(io.BytesIO(objet["Body"].read()))
+    return df.loc[df["countryCode"] == PAYS].copy()
 
 
 def envoyer_octets(s3, bucket, cle, contenu):
     """Envoie un contenu binaire (bytes) dans S3, sans passer par le disque."""
-    s3.put_object(Bucket=bucket, Key=cle, Body=contenu)
+    return s3.put_object(Bucket=bucket, Key=cle, Body=contenu)
 
 
 def envoyer_dataframe_csv(s3, bucket, cle, df):
     """Envoie un DataFrame pandas dans S3, au format CSV."""
-    tampon = io.StringIO()
-    df.to_csv(tampon, index=False)
-    envoyer_octets(s3, bucket, cle, tampon.getvalue().encode("utf-8"))
+    contenu = df.to_csv(index=False).encode("utf-8")
+    return envoyer_octets(s3, bucket, cle, contenu)["ETag"]

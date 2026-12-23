@@ -164,6 +164,143 @@ table _Mesures
 		formatString: 0.0%;-0.0%;0.0%
 		lineageTag: 96fd4683-3e86-4250-8009-d2448a87a721
 
+	measure 'Nbre jours O3 au dessus des seuils' =
+			CALCULATE(
+			    COUNTROWS('public mesures_journalieres'),
+			    'public mesures_journalieres'[max_moyenne_glissante_8h] > 100
+			)
+		formatString: 0
+		lineageTag: 4ba9cbbe-3f32-4d20-bec6-3d91d0f842ce
+
+	measure 'Nbre jours dépassement' =
+			
+			VAR Polluant =
+			    SELECTEDVALUE('public mesures_journalieres'[polluant])
+			VAR Seuil =
+			    SWITCH(
+			        Polluant,
+			        "NO2", 25,
+			        "O3", 100
+			    )
+			RETURN
+			    IF(
+			        NOT ISBLANK(Seuil),
+			        COUNTROWS(
+			            FILTER(
+			                VALUES('Calendrier'[Date]),
+			                [Concentration indicateur] > Seuil
+			            )
+			        )
+			    )
+		formatString: 0
+		lineageTag: 14eba6b4-1e59-42a9-a4a4-c0b099cbbe63
+
+	measure 'Concentration maximale' =
+			
+			MAXX(
+			    VALUES('Calendrier'[Date]),
+			    [Concentration indicateur]
+			)
+		formatString: 0.0
+		lineageTag: e50fe9d9-8a7d-4653-b47c-b1bb17a16fbc
+
+	measure 'Date concentration maximale' =
+			
+			VAR MaximumConcentration = [Concentration maximale]
+			RETURN
+			    MAXX(
+			        FILTER(
+			            VALUES('Calendrier'[Date]),
+			            NOT ISBLANK([Concentration indicateur])
+			                && [Concentration indicateur] = MaximumConcentration
+			        ),
+			        'Calendrier'[Date]
+			    )
+		formatString: dd/MM/yyyy
+		lineageTag: 0b4ce229-9c2c-4c36-9b91-966f562ff628
+
+	measure 'Concentration cycle hebdomadaire' =
+			
+			AVERAGEX(
+			    VALUES('Calendrier'[Date]),
+			    [Concentration indicateur]
+			)
+		lineageTag: 86e51ab8-e30a-4a80-80e5-713e1110b877
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'O3 concentration moyenne 2013' =
+			CALCULATE(
+			    [Concentration indicateur],
+			    REMOVEFILTERS('Calendrier'),
+			    REMOVEFILTERS('public mesures_journalieres'[date]),
+			    'Calendrier'[Année] = 2013,
+			    'public mesures_journalieres'[polluant] = "O3"
+			)
+		formatString: 0.0 "µg/m³"
+		displayFolder: Comparaison 2013-2026
+		lineageTag: 2d74649e-ee43-42e6-95eb-7fe97524fadc
+
+	measure 'O3 concentration moyenne 2026' =
+			CALCULATE(
+			    [Concentration indicateur],
+			    REMOVEFILTERS('Calendrier'),
+			    REMOVEFILTERS('public mesures_journalieres'[date]),
+			    'Calendrier'[Année] = 2026,
+			    'public mesures_journalieres'[polluant] = "O3"
+			)
+		formatString: 0.0 "µg/m³"
+		displayFolder: Comparaison 2013-2026
+		lineageTag: dcd74cae-d7d4-4cee-92b8-0d6eedb66b32
+
+	measure 'O3 évolution 2013-2026 %' =
+			VAR Reference2013 = [O3 concentration moyenne 2013]
+			VAR Valeur2026 = [O3 concentration moyenne 2026]
+			RETURN
+			    IF(
+			        NOT ISBLANK(Reference2013) && NOT ISBLANK(Valeur2026),
+			        DIVIDE(Valeur2026 - Reference2013, Reference2013)
+			    )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Comparaison 2013-2026
+		lineageTag: 77158669-423d-49c3-b054-9b04a85a1ef1
+
+	measure 'NO2 concentration moyenne 2013' =
+			CALCULATE(
+			    [Concentration indicateur],
+			    REMOVEFILTERS('Calendrier'),
+			    REMOVEFILTERS('public mesures_journalieres'[date]),
+			    'Calendrier'[Année] = 2013,
+			    'public mesures_journalieres'[polluant] = "NO2"
+			)
+		formatString: 0.0 "µg/m³"
+		displayFolder: Comparaison 2013-2026
+		lineageTag: 33500270-2271-42c2-8f9e-4f948a5e15bd
+
+	measure 'NO2 concentration moyenne 2026' =
+			CALCULATE(
+			    [Concentration indicateur],
+			    REMOVEFILTERS('Calendrier'),
+			    REMOVEFILTERS('public mesures_journalieres'[date]),
+			    'Calendrier'[Année] = 2026,
+			    'public mesures_journalieres'[polluant] = "NO2"
+			)
+		formatString: 0.0 "µg/m³"
+		displayFolder: Comparaison 2013-2026
+		lineageTag: d55053ce-8d27-4305-8a46-8a0f7c184e57
+
+	measure 'NO2 évolution 2013-2026 %' =
+			VAR Reference2013 = [NO2 concentration moyenne 2013]
+			VAR Valeur2026 = [NO2 concentration moyenne 2026]
+			RETURN
+			    IF(
+			        NOT ISBLANK(Reference2013) && NOT ISBLANK(Valeur2026),
+			        DIVIDE(Valeur2026 - Reference2013, Reference2013)
+			    )
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Comparaison 2013-2026
+		lineageTag: dee3ac2d-b537-4894-8ca8-0e34777fd3a8
+
 	partition _Mesures = m
 		mode: import
 		source =

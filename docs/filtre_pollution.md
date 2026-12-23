@@ -1,5 +1,8 @@
 # filtre_pollution.py : traitement quotidien des données brutes EEA
 
+> **Version France** — Voir le [guide actuel](france.md) pour les commandes, les sources et les règles de mise à jour. Ce document décrit la version franco-suisse initiale et ses résultats historiques.
+
+
 > Ce document décrit l'état du script au 26 novembre 2026.
 > En cas de doute, c'est le code de `filtre_pollution.py` qui fait foi.
 

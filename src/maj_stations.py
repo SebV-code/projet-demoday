@@ -3,7 +3,7 @@ maj_stations.py — Table des stations de mesure dans Neon, avec leur ville de r
 
 Entrées :
   - S3 : data/raw/metadata/EEA_stations_meta_table.parquet (métadonnées Zenodo, déposées par extract_metadata.py)
-  - Neon : la table villes (75 villes de la météo, chargée par load_meteo.py)
+  - Neon : la table villes (66 villes françaises de la météo, chargée par load_meteo.py)
   - S3 : les noms des fichiers de mesures EEA, uniquement pour le bilan (stations mesurées sans métadonnées)
 
 Sortie : la table stations de Neon, une ligne par station :
@@ -29,21 +29,16 @@ Lancement, depuis la racine du repo :
 """
 
 import argparse
-import io
 
 import numpy as np
 import pandas as pd
 from sqlalchemy import text
 
 from db_utils import connecter_db
-from s3_utils import connecter_s3, lister_cles
+from s3_utils import connecter_s3, lister_cles, lire_parquet_s3
+from config import CLE_METADONNEES, PAYS, PREFIXES_EEA
 
-CLE_METADONNEES = "data/raw/metadata/EEA_stations_meta_table.parquet"
-PREFIXES_MESURES = [
-    "data/raw/FR/", "data/raw/CH/",
-    "data/raw/eea_non_verifiees/FR/", "data/raw/eea_non_verifiees/CH/",
-]
-PAYS = ["FR", "CH"]
+PREFIXES_MESURES = [prefixe + PAYS + "/" for prefixe in PREFIXES_EEA.values()]
 RAYON_INDICATIF_KM = 20   # seulement pour le bilan : le filtrage se fait dans les requêtes
 
 # Colonnes du fichier Zenodo → colonnes de la table stations
@@ -83,6 +78,7 @@ ON CONFLICT (station_code) DO UPDATE SET
     longitude         = EXCLUDED.longitude,
     ville_id          = EXCLUDED.ville_id,
     distance_ville_km = EXCLUDED.distance_ville_km
+WHERE stations.code_pays = 'FR'
 """
 
 
@@ -91,9 +87,8 @@ ON CONFLICT (station_code) DO UPDATE SET
 # ---------------------------------------------------------------------------
 
 def lire_metadonnees(s3, bucket):
-    """Lit le fichier Zenodo depuis S3 et garde les stations françaises et suisses."""
-    objet = s3.get_object(Bucket=bucket, Key=CLE_METADONNEES)
-    meta = pd.read_parquet(io.BytesIO(objet["Body"].read()))
+    """Lit le fichier Zenodo depuis S3 et garde les stations françaises."""
+    meta = lire_parquet_s3(s3, bucket, CLE_METADONNEES)
     print(f"Métadonnées : {len(meta)} stations au total")
 
     manquantes = [c for c in RENOMMAGE if c not in meta.columns]
@@ -101,10 +96,10 @@ def lire_metadonnees(s3, bucket):
         raise ValueError("colonnes absentes du fichier Zenodo : " + ", ".join(manquantes))
 
     stations = meta[list(RENOMMAGE)].rename(columns=RENOMMAGE)
-    stations = stations[stations["code_pays"].isin(PAYS)]
+    stations = stations[stations["code_pays"].eq(PAYS)]
 
     sans_coordonnees = stations[["latitude", "longitude"]].isna().any(axis=1)
-    print(f"Stations FR et CH : {len(stations)}, dont {sans_coordonnees.sum()} sans coordonnées (écartées)")
+    print(f"Stations FR : {len(stations)}, dont {sans_coordonnees.sum()} sans coordonnées (écartées)")
     stations = stations[~sans_coordonnees]
 
     doublons = stations.duplicated(subset="station_code")
@@ -115,10 +110,15 @@ def lire_metadonnees(s3, bucket):
 
 def lire_villes(engine):
     """Lit les villes de la météo dans Neon (table villes)."""
-    try:
-        return pd.read_sql("SELECT ville_id, nom_ville, latitude, longitude FROM villes", engine)
-    except Exception as erreur:
-        raise RuntimeError("table villes introuvable dans Neon : lancer d'abord load_meteo.py") from erreur
+    # Une station frontalière française doit désormais être rattachée
+    # à une ville française, même si Genève est plus proche.
+    villes = pd.read_sql("""
+        SELECT ville_id, nom_ville, latitude, longitude
+        FROM villes WHERE code_pays = 'FR' ORDER BY ville_id
+    """, engine)
+    if villes.empty:
+        raise ValueError("Aucune ville française. Lancer load_meteo.py.")
+    return villes
 
 
 def codes_stations_mesurees(s3, bucket):
@@ -149,16 +149,21 @@ def distance_km(lat1, lon1, lat2, lon2):
 
 def rattacher(stations, villes):
     """Ajoute à chaque station la ville la plus proche (ville_id) et la distance en km."""
-    # Tableau des distances : une ligne par station, une colonne par ville
-    d = distance_km(
-        stations["latitude"].to_numpy()[:, None], stations["longitude"].to_numpy()[:, None],
-        villes["latitude"].to_numpy()[None, :], villes["longitude"].to_numpy()[None, :],
-    )
-    plus_proche = d.argmin(axis=1)
+    ids = []
+    distances = []
+    latitudes = villes["latitude"].to_numpy()
+    longitudes = villes["longitude"].to_numpy()
+    # Une station à la fois, mais les 66 distances sont calculées ensemble.
+    # argmin donne une position dans le tableau, pas un identifiant Neon.
+    for station in stations.itertuples():
+        km = distance_km(station.latitude, station.longitude, latitudes, longitudes)
+        position = km.argmin()
+        ids.append(int(villes["ville_id"].iloc[position]))
+        distances.append(round(float(km[position]), 2))
 
     stations = stations.copy()
-    stations["ville_id"] = villes["ville_id"].to_numpy()[plus_proche].astype(int)
-    stations["distance_ville_km"] = d.min(axis=1).round(2)
+    stations["ville_id"] = ids
+    stations["distance_ville_km"] = distances
     return stations
 
 
@@ -168,12 +173,20 @@ def rattacher(stations, villes):
 
 def controler(stations, villes):
     """Vérifie la table avant écriture. Lève une erreur si un contrôle échoue."""
-    assert stations["station_code"].is_unique, "code de station en double"
-    assert stations["code_pays"].isin(PAYS).all(), "code pays inattendu"
-    assert stations["latitude"].between(-90, 90).all(), "latitude impossible"
-    assert stations["longitude"].between(-180, 180).all(), "longitude impossible"
-    assert stations["ville_id"].isin(villes["ville_id"]).all(), "ville inconnue"
-    assert (stations["distance_ville_km"] >= 0).all(), "distance négative"
+    if stations.empty or not stations["station_code"].str.startswith("FR", na=False).all():
+        raise ValueError("codes de station français attendus")
+    if not stations["station_code"].is_unique:
+        raise ValueError("code de station en double")
+    if not stations["code_pays"].eq(PAYS).all():
+        raise ValueError("code pays inattendu")
+    if not stations["latitude"].between(-90, 90).all():
+        raise ValueError("latitude impossible")
+    if not stations["longitude"].between(-180, 180).all():
+        raise ValueError("longitude impossible")
+    if not stations["ville_id"].isin(villes["ville_id"]).all():
+        raise ValueError("ville inconnue")
+    if not (stations["distance_ville_km"] >= 0).all():
+        raise ValueError("distance négative")
     print(f"Contrôles OK : {len(stations)} stations")
 
 
@@ -224,19 +237,21 @@ def main():
     s3, bucket = connecter_s3()
     engine = connecter_db()
 
-    stations = lire_metadonnees(s3, bucket)
-    villes = lire_villes(engine)
-    print(f"Villes de la météo : {len(villes)}")
+    try:
+        stations = lire_metadonnees(s3, bucket)
+        villes = lire_villes(engine)
+        print(f"Villes de la météo : {len(villes)}")
 
-    stations = rattacher(stations, villes)
-    controler(stations, villes)
-    afficher_bilan(stations, codes_stations_mesurees(s3, bucket))
+        stations = rattacher(stations, villes)
+        controler(stations, villes)
+        afficher_bilan(stations, codes_stations_mesurees(s3, bucket))
 
-    if args.dry_run:
-        print("Mode --dry-run : aucune écriture dans la base.")
-    else:
-        ecrire(engine, stations)
-    engine.dispose()
+        if args.dry_run:
+            print("Mode --dry-run : aucune écriture dans la base.")
+        else:
+            ecrire(engine, stations)
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":

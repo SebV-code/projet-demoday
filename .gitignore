@@ -1,7 +1,10 @@
 .ipynb_checkpoints/
 __pycache__/
 .env
-/data/
+/data/*
+!/data/reference/
+/data/reference/*
+!/data/reference/villes.csv
 /work/
 *.csv.zip
 .vscode/

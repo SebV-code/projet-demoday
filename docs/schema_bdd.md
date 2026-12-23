@@ -1,5 +1,8 @@
 # Schéma de la base de données
 
+> **Version France** — Voir le [guide actuel](france.md) pour les commandes, les sources et les règles de mise à jour. Ce document décrit la version franco-suisse initiale et ses résultats historiques.
+
+
 Base PostgreSQL hébergée sur Neon. Elle contient les données **nettoyées et agrégées au jour**.
 Les données brutes (horaires pour la pollution) restent dans le bucket S3 (`data/raw/`).
 
