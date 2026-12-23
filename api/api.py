@@ -1,5 +1,5 @@
 """API Prediction pollution
-La documentation est accessible sur le fichier docs/readme_api.md
+La documentation est accessible dans docs/api.md.
 """
 
 from contextlib import asynccontextmanager
@@ -145,6 +145,12 @@ def predire_formulaire(formulaire: Annotated[FormulairePrediction, Form()]):
         raise HTTPException(status_code=503, detail="Modèle indisponible pour ce polluant.")
 
     variables = paquet["variables"]
+    # Les modèles d'origine ont appris sur la France ET la Suisse. Le
+    # formulaire n'autorise plus que FR, mais ces modèles attendent encore CH.
+    # Les futurs modèles entraînés uniquement sur la France n'en auront pas besoin.
+    if "code_pays_CH" in variables:
+        valeurs["code_pays_CH"] = 0
+
     if set(variables) != set(valeurs):
         raise HTTPException(status_code=500, detail="Le modèle ne correspond pas aux champs du formulaire.")
 

@@ -9,7 +9,7 @@
 | Format | CSV |
 | Grain temporel | Journalier (UTC) |
 | Grain géographique | Ville / coordonnées géographiques |
-| Fréquence d'actualisation | ERA5 est publié avec quelques jours de décalage ; extraction à la demande via src/extract_meteo.py, le mois en cours est ré-extrait à chaque lancement  |
+| Fréquence d'actualisation | ERA5 est publié avec un délai ; extraction hebdomadaire ou à la demande via `src/extract_meteo.py`, mois courant jusqu'au dernier jour complet pour les 66 villes françaises  |
 
 ## 2. Dictionnaire des variables
 
@@ -41,4 +41,4 @@
 ```sql
 PRIMARY KEY (id, date_utc)
 ```
-id : de 1 à 80, avec des numéros manquants (68 à 72), qui correspondent aux villes d'outre-mer exclues. Sinon, quelqu'un risque de croire à des données perdues.
+Les identifiants historiques de [villes.csv](../data/reference/villes.csv) sont conservés. Les discontinuités de numérotation sont normales après le passage au périmètre France.

@@ -34,7 +34,7 @@ Le script `src/pipeline.py` pilote les quatre étapes. Les deux extractions sont
 | Pollution vers Neon | Recherche des dates absentes depuis 2013 jusqu'à hier. Rattrapage automatique depuis E2a, puis E1a pour les dates anciennes non couvertes. Pas de fenêtre glissante de sept jours. La présence d'une date ne garantit pas la couverture de chaque capteur et les journées déjà présentes ne sont pas systématiquement corrigées. |
 | Météo vers Neon | Comparaison des ETag S3 avec `suivi_meteo_s3`. Seuls les CSV nouveaux ou modifiés sont chargés après contrôle. Données et suivi sont validés dans la même transaction, sans vider la table météo. |
 
-Le pipeline couvre la France. Les historiques existants de la Suisse ne sont pas supprimés. Les métadonnées des stations sont maintenues séparément à la demande ([maintenance](automatisation.md)).
+Le pipeline couvre la France. Les historiques existants de la Suisse ne sont pas supprimés. Les métadonnées des stations sont maintenues séparément à la demande ([maintenance](pipeline.md#7-stations-de-mesure-maintenance-manuelle)).
 
 ## 2. Déploiement initial
 
@@ -43,11 +43,12 @@ Sur le poste de travail, à la racine du dépôt, avec l'environnement Python du
 ```powershell
 gcloud auth login
 python deploy/gcp.py verifier
+python src/init_db.py
 python -m unittest discover -s tests
 python deploy/gcp.py installer
 ```
 
-Exécuter séparément et lire les retours. Le projet GCP doit être enregistré pour Earth Engine avec une facturation active. Le compte Google actif doit avoir les droits nécessaires sur les API, Artifact Registry, Cloud Build, IAM, Cloud Run, Scheduler, Secret Manager et Monitoring. Le compte de construction doit pouvoir lire les sources, écrire ses logs et publier dans Artifact Registry. Un échec doit être corrigé sur la ressource concernée.
+Exécuter séparément et lire les retours. L'initialisation SQL est une opération d'installation sur la base choisie ; les actualisations ne créent plus les tables. Le conteneur utilise Python 3.14 comme l'API. Le projet GCP doit être enregistré pour Earth Engine avec une facturation active. Le compte Google actif doit avoir les droits nécessaires sur les API, Artifact Registry, Cloud Build, IAM, Cloud Run, Scheduler, Secret Manager et Monitoring. Le compte de construction doit pouvoir lire les sources, écrire ses logs et publier dans Artifact Registry. Un échec doit être corrigé sur la ressource concernée.
 
 `installer` active les API, construit l'image Docker, configure les comptes de service, les secrets et les alertes, puis lance une vraie actualisation de test. L'image est versionnée dans Artifact Registry. Le contexte de construction contient une liste explicite de fichiers utiles, et jamais le `.env` ni le dépôt Git. Le Dockerfile de FastAPI reste séparé. Si le test échoue, les ressources déjà créées restent en place.
 
@@ -67,7 +68,7 @@ python deploy/gcp.py planifier
 
 Le déclencheur doit apparaître actif dans [Cloud Scheduler](https://console.cloud.google.com/cloudscheduler?project=demoday-air-meteo). Expression cron : `0 6 * * 1`, fuseau Europe/Paris. La cible est l'API Cloud Run, méthode POST et OAuth avec le compte de service dédié. Trois nouvelles tentatives sont configurées en cas d'erreur de déclenchement, avec un délai de 120 à 600 secondes. Cloud Run n'effectue pas de nouvelle tentative automatique du traitement lui-même. Une réponse HTTP réussie du déclencheur ne prouve pas la réussite de l'ETL.
 
-Vérifier idéalement le traitement bout en bout avant d'activer la planification. Elle peut rester active durant un incident Neon afin de continuer à alimenter S3. Le workflow GitHub Actions **Extraction quotidienne** a été désactivé ; son fichier a ensuite été retiré de la branche `dev`. Ne pas le réactiver sur une autre branche.
+Vérifier idéalement le traitement bout en bout avant d'activer la planification. Elle peut rester active durant un incident Neon afin de continuer à alimenter S3. GitHub Actions n'est plus utilisé pour la planification. L'ancien workflow a été désactivé et retiré du dépôt ; il reste dans l'historique Git.
 
 Pour actualiser immédiatement :
 
