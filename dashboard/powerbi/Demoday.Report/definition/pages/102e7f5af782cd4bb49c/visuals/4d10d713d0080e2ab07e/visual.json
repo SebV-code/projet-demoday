@@ -1,0 +1,56 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "4d10d713d0080e2ab07e",
+  "position": {
+    "x": 360.38338658146967,
+    "y": 496.86900958466452,
+    "z": 15002,
+    "height": 325.11182108626195,
+    "width": 144.15335463258785,
+    "tabOrder": 11010
+  },
+  "visual": {
+    "visualType": "cardVisual",
+    "query": {
+      "queryState": {
+        "Data": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Mesures"
+                    }
+                  },
+                  "Property": "Concentration maximale"
+                }
+              },
+              "queryRef": "_Mesures.Concentration maximale",
+              "nativeQueryRef": "Concentration maximale"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "bc2448307336cccd4c1d",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "_Mesures"
+              }
+            },
+            "Property": "Concentration maximale"
+          }
+        },
+        "type": "Advanced"
+      }
+    ]
+  }
+}

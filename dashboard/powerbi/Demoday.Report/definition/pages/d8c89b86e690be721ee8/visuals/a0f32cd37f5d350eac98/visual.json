@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "a0f32cd37f5d350eac98",
   "position": {
     "x": 15.761423761423762,
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Le confinement, une expérience grandeur nature sur la pollution",
+                    "value": "Le Confinement, une expérience grandeur nature sur la pollution",
                     "textStyle": {
                       "fontWeight": "bold",
                       "fontFamily": "Georgia",

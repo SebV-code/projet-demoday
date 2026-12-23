@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "c2226cf624e5a4e8c94d",
   "position": {
     "x": 29.235943633945084,
@@ -150,5 +150,23 @@
       ]
     },
     "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "81fccf3f559aa51b614e",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "public villes"
+              }
+            },
+            "Property": "nom_ville"
+          }
+        },
+        "type": "Categorical"
+      }
+    ]
   }
 }

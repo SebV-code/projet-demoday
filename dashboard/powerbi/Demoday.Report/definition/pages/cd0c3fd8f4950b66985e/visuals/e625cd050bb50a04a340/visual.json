@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
-  "name": "3e85bb5ea14829fa5edb",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "e625cd050bb50a04a340",
   "position": {
-    "x": 11.861639942081835,
-    "y": 47.44655976832734,
-    "z": 9000,
-    "height": 31.631039845551562,
-    "width": 421.7471979406875,
-    "tabOrder": 9000
+    "x": 20.210526315789473,
+    "y": 199.21804511278194,
+    "z": 11011,
+    "height": 35,
+    "width": 300,
+    "tabOrder": 11011
   },
   "visual": {
     "visualType": "textbox",
@@ -19,11 +19,10 @@
               {
                 "textRuns": [
                   {
-                    "value": "Par ville et par polluant de 2013 à 2026",
+                    "value": "Carte des stations de mesures",
                     "textStyle": {
                       "fontWeight": "bold",
-                      "fontSize": "16pt",
-                      "color": "#6a645b"
+                      "fontSize": "14pt"
                     }
                   }
                 ]

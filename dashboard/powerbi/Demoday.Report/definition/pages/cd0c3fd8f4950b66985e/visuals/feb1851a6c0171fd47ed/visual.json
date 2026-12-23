@@ -1,16 +1,16 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "feb1851a6c0171fd47ed",
   "position": {
-    "x": 20,
-    "y": 230,
+    "x": 19.904306220095695,
+    "y": 234.25837320574163,
     "z": 0,
-    "height": 820,
-    "width": 1240,
+    "height": 817.60765550239239,
+    "width": 1240.1913875598086,
     "tabOrder": 0
   },
   "visual": {
-    "visualType": "map",
+    "visualType": "azureMap",
     "query": {
       "queryState": {
         "Size": {
@@ -185,14 +185,152 @@
             "centerLatitude": {
               "expr": {
                 "Literal": {
-                  "Value": "47.021583311939736D"
+                  "Value": "43.49196217603887D"
                 }
               }
             },
             "centerLongitude": {
               "expr": {
                 "Literal": {
-                  "Value": "2.452850000000012D"
+                  "Value": "5.453800000000001D"
+                }
+              }
+            },
+            "defaultStyle": {
+              "expr": {
+                "Literal": {
+                  "Value": "'road'"
+                }
+              }
+            },
+            "showStylePicker": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showNavigationControls": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showSelectionControl": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "zoom": {
+              "expr": {
+                "Literal": {
+                  "Value": "12.11D"
+                }
+              }
+            },
+            "showRoadDetails": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "showLabels": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "worldWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showBuildingFootprints": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showAdminDistrict2Borders": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "bubbleLayer": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "bubbleRadius": {
+              "expr": {
+                "Literal": {
+                  "Value": "6L"
+                }
+              }
+            },
+            "minBubbleRadius": {
+              "expr": {
+                "Literal": {
+                  "Value": "6L"
+                }
+              }
+            },
+            "maxRadius": {
+              "expr": {
+                "Literal": {
+                  "Value": "21L"
+                }
+              }
+            },
+            "bubbleStrokeWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "1L"
+                }
+              }
+            },
+            "autoStrokeColor": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "layerPosition": {
+              "expr": {
+                "Literal": {
+                  "Value": "''"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "traffic": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
                 }
               }
             }
@@ -245,6 +383,19 @@
             }
           }
         }
+      ],
+      "border": [
+        {
+          "properties": {
+            "radius": {
+              "expr": {
+                "Literal": {
+                  "Value": "20D"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "drillFilterOtherVisuals": true
@@ -252,7 +403,7 @@
   "filterConfig": {
     "filters": [
       {
-        "name": "a2d2bca28abc6e31a1b2",
+        "name": "26a9d5302e9c0bac2709",
         "field": {
           "Measure": {
             "Expression": {
@@ -266,7 +417,7 @@
         "type": "Advanced"
       },
       {
-        "name": "4230f2ee91372aa95183",
+        "name": "b6d408ae80a276adc004",
         "field": {
           "Aggregation": {
             "Expression": {
@@ -285,7 +436,7 @@
         "type": "Advanced"
       },
       {
-        "name": "34e7be33cf08307d6a5d",
+        "name": "b33fe50bc4a90059ac87",
         "field": {
           "Aggregation": {
             "Expression": {
@@ -304,7 +455,7 @@
         "type": "Advanced"
       },
       {
-        "name": "519e5f6e17004b592c74",
+        "name": "09c2089f94787ee7600e",
         "field": {
           "Column": {
             "Expression": {
@@ -318,7 +469,7 @@
         "type": "Advanced"
       },
       {
-        "name": "ddabfe1661cf44a042a6",
+        "name": "a712286c5b5bbb49e022",
         "field": {
           "Column": {
             "Expression": {

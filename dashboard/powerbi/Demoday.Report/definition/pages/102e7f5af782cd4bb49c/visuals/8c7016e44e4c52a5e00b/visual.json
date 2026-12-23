@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
-  "name": "cac5b5cd27c54976785b",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "8c7016e44e4c52a5e00b",
   "position": {
-    "x": 19.742296198708267,
-    "y": 69.756113235435876,
-    "z": 3000,
-    "height": 50,
-    "width": 1880,
-    "tabOrder": 3000
+    "x": 363.45047923322682,
+    "y": 375.71884984025559,
+    "z": 10000,
+    "height": 64.408945686900964,
+    "width": 141.08626198083067,
+    "tabOrder": 11002
   },
   "visual": {
     "visualType": "cardVisual",
@@ -23,17 +23,30 @@
                       "Entity": "_Mesures"
                     }
                   },
-                  "Property": "Texte périmètre"
+                  "Property": "Nbre jours dépassement"
                 }
               },
-              "queryRef": "_Mesures.Texte périmètre",
-              "nativeQueryRef": "Texte périmètre"
+              "queryRef": "_Mesures.Nbre jours dépassement",
+              "nativeQueryRef": "Nbre jours dépassement"
             }
           ]
         }
       }
     },
     "objects": {
+      "value": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
       "label": [
         {
           "properties": {
@@ -50,26 +63,16 @@
           }
         }
       ],
-      "value": [
+      "layout": [
         {
           "properties": {
-            "fontSize": {
+            "alignment": {
               "expr": {
                 "Literal": {
-                  "Value": "16D"
-                }
-              }
-            },
-            "bold": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
+                  "Value": "'middle'"
                 }
               }
             }
-          },
-          "selector": {
-            "id": "default"
           }
         }
       ]
@@ -79,7 +82,7 @@
   "filterConfig": {
     "filters": [
       {
-        "name": "451e40136d404786f429",
+        "name": "33d8038e92482be1c9ca",
         "field": {
           "Measure": {
             "Expression": {
@@ -87,7 +90,7 @@
                 "Entity": "_Mesures"
               }
             },
-            "Property": "Texte périmètre"
+            "Property": "Nbre jours dépassement"
           }
         },
         "type": "Advanced"

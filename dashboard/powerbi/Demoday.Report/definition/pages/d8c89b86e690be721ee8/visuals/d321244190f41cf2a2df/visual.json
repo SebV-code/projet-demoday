@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "d321244190f41cf2a2df",
   "position": {
     "x": 0,
@@ -72,7 +72,7 @@
                           [
                             {
                               "Literal": {
-                                "Value": "'NO2'"
+                                "Value": "'O3'"
                               }
                             }
                           ]
@@ -268,5 +268,23 @@
       ]
     },
     "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "91bac0bab317310c50a5",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "public mesures_journalieres"
+              }
+            },
+            "Property": "polluant"
+          }
+        },
+        "type": "Categorical"
+      }
+    ]
   }
 }

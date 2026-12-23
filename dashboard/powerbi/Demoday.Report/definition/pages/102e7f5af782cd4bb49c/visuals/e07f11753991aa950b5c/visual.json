@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "e07f11753991aa950b5c",
   "position": {
-    "x": 1429.9865930176436,
-    "y": 539.04563736794125,
-    "z": 6000,
-    "height": 191.10419906687403,
-    "width": 243.82259880945995,
+    "x": 1335.7188498402556,
+    "y": 539.80830670926514,
+    "z": 4000,
+    "height": 107.34824281150159,
+    "width": 211.629392971246,
     "tabOrder": 6000
   },
   "visual": {
@@ -266,6 +266,20 @@
           ]
         },
         "howCreated": "User"
+      },
+      {
+        "name": "48eb2b1e711da1812016",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "_Mesures"
+              }
+            },
+            "Property": "Concentration indicateur"
+          }
+        },
+        "type": "Advanced"
       }
     ]
   }

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.2.0/schema.json",
   "name": "102e7f5af782cd4bb49c",
   "displayName": "Evolution de la pollution",
   "displayOption": "FitToPage",
@@ -22,63 +22,33 @@
   },
   "visualInteractions": [
     {
-      "source": "132716f1fd0294846c59",
-      "target": "5fe298be6f724aec6ab0",
-      "type": "DataFilter"
+      "source": "1f223a2aeb6be99dbb0e",
+      "target": "4605c33c4cc10c160e13",
+      "type": "NoFilter"
     },
     {
-      "source": "132716f1fd0294846c59",
+      "source": "1f223a2aeb6be99dbb0e",
       "target": "10bd9913085bd4354164",
       "type": "NoFilter"
     },
     {
-      "source": "132716f1fd0294846c59",
-      "target": "4605c33c4cc10c160e13",
-      "type": "DataFilter"
-    },
-    {
-      "source": "10bd9913085bd4354164",
-      "target": "132716f1fd0294846c59",
+      "source": "1f223a2aeb6be99dbb0e",
+      "target": "72e515fa403e83a94aa8",
       "type": "NoFilter"
     },
     {
-      "source": "6619ce41881296e95db6",
-      "target": "132716f1fd0294846c59",
-      "type": "NoFilter"
-    },
-    {
-      "source": "132716f1fd0294846c59",
-      "target": "6619ce41881296e95db6",
-      "type": "NoFilter"
-    },
-    {
-      "source": "0db7a330352e5a27f86b",
-      "target": "4605c33c4cc10c160e13",
-      "type": "NoFilter"
-    },
-    {
-      "source": "0db7a330352e5a27f86b",
-      "target": "5fe298be6f724aec6ab0",
-      "type": "NoFilter"
-    },
-    {
-      "source": "6619ce41881296e95db6",
-      "target": "4605c33c4cc10c160e13",
-      "type": "NoFilter"
-    },
-    {
-      "source": "6619ce41881296e95db6",
-      "target": "5fe298be6f724aec6ab0",
-      "type": "NoFilter"
-    },
-    {
-      "source": "0db7a330352e5a27f86b",
+      "source": "1f223a2aeb6be99dbb0e",
       "target": "e07f11753991aa950b5c",
       "type": "NoFilter"
     },
     {
-      "source": "0db7a330352e5a27f86b",
-      "target": "72e515fa403e83a94aa8",
+      "source": "1f223a2aeb6be99dbb0e",
+      "target": "a68769035cbb4c5b971a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "1f223a2aeb6be99dbb0e",
+      "target": "5fe298be6f724aec6ab0",
       "type": "NoFilter"
     }
   ]

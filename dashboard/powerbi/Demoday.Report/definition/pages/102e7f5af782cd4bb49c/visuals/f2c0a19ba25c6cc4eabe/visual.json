@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
-  "name": "e2ab87dab693aa783a96",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "f2c0a19ba25c6cc4eabe",
   "position": {
-    "x": 340,
-    "y": 130,
-    "z": 10000,
-    "height": 35,
-    "width": 700,
-    "tabOrder": 10000
+    "x": 10.734824281150159,
+    "y": 196.29392971246006,
+    "z": 13000,
+    "height": 35.215311004784688,
+    "width": 203.63636363636365,
+    "tabOrder": 11005
   },
   "visual": {
     "visualType": "textbox",
@@ -19,7 +19,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Type de station",
+                    "value": "Période",
                     "textStyle": {
                       "fontWeight": "bold",
                       "fontSize": "14pt"

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "ebdfeddb1d863356d5d1",
   "position": {
     "x": 95.681270074729369,
@@ -666,6 +666,67 @@
           ]
         },
         "howCreated": "User"
+      },
+      {
+        "name": "523985026ecce2a33724",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Calendrier"
+              }
+            },
+            "Property": "Date"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "a348c6014aeb6092289b",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Calendrier"
+              }
+            },
+            "Property": "Saison"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "bd95401f4252e9010433",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "_Mesures"
+              }
+            },
+            "Property": "Humidité moyenne"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "f38dfe00a850e87192d1",
+        "field": {
+          "Aggregation": {
+            "Expression": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "public mesures_journalieres"
+                  }
+                },
+                "Property": "moyenne"
+              }
+            },
+            "Function": 1
+          }
+        },
+        "type": "Advanced"
       }
     ]
   }

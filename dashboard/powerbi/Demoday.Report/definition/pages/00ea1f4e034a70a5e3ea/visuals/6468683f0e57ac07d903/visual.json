@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
-  "name": "132716f1fd0294846c59",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
+  "name": "6468683f0e57ac07d903",
   "position": {
-    "x": 714.95171250283886,
-    "y": 539.53605069916841,
-    "z": 3000,
-    "height": 540.86495722798406,
-    "width": 714.95171250283886,
-    "tabOrder": 3000
+    "x": 0,
+    "y": 707.34824281150168,
+    "z": 0,
+    "height": 372.65175718849838,
+    "width": 392.58785942492011,
+    "tabOrder": 0
   },
   "visual": {
     "visualType": "barChart",
@@ -32,6 +32,24 @@
             }
           ]
         },
+        "Series": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "public mesures_journalieres"
+                    }
+                  },
+                  "Property": "polluant"
+                }
+              },
+              "queryRef": "public mesures_journalieres.polluant",
+              "nativeQueryRef": "polluant"
+            }
+          ]
+        },
         "Tooltips": {
           "projections": [
             {
@@ -42,11 +60,11 @@
                       "Entity": "_Mesures"
                     }
                   },
-                  "Property": "NO2 pour tri"
+                  "Property": "Nb stations"
                 }
               },
-              "queryRef": "_Mesures.NO2 pour tri",
-              "nativeQueryRef": "NO2 pour tri"
+              "queryRef": "_Mesures.Nb stations",
+              "nativeQueryRef": "Nb stations"
             }
           ]
         },
@@ -62,14 +80,15 @@
                           "Entity": "public mesures_journalieres"
                         }
                       },
-                      "Property": "max_moyenne_glissante_8h"
+                      "Property": "moyenne"
                     }
                   },
                   "Function": 1
                 }
               },
-              "queryRef": "Sum(public mesures_journalieres.max_moyenne_glissante_8h)",
-              "nativeQueryRef": "Moyenne de max_moyenne_glissante_8h"
+              "queryRef": "Sum(public mesures_journalieres.moyenne)",
+              "nativeQueryRef": "NO₂ (µg/m³)",
+              "displayName": "NO₂ (µg/m³)"
             }
           ]
         }
@@ -78,86 +97,27 @@
         "sort": [
           {
             "field": {
-              "Measure": {
+              "Aggregation": {
                 "Expression": {
-                  "SourceRef": {
-                    "Entity": "_Mesures"
+                  "Column": {
+                    "Expression": {
+                      "SourceRef": {
+                        "Entity": "public mesures_journalieres"
+                      }
+                    },
+                    "Property": "moyenne"
                   }
                 },
-                "Property": "NO2 pour tri"
+                "Function": 1
               }
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": true
       }
     },
     "objects": {
-      "dataPoint": [
-        {
-          "properties": {
-            "fill": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "FillRule": {
-                      "Input": {
-                        "Aggregation": {
-                          "Expression": {
-                            "Column": {
-                              "Expression": {
-                                "SourceRef": {
-                                  "Entity": "public mesures_journalieres"
-                                }
-                              },
-                              "Property": "max_moyenne_glissante_8h"
-                            }
-                          },
-                          "Function": 1
-                        }
-                      },
-                      "FillRule": {
-                        "linearGradient2": {
-                          "min": {
-                            "color": {
-                              "Literal": {
-                                "Value": "'#E8B47A'"
-                              }
-                            }
-                          },
-                          "max": {
-                            "color": {
-                              "Literal": {
-                                "Value": "'#7E3F10'"
-                              }
-                            }
-                          },
-                          "nullColoringStrategy": {
-                            "strategy": {
-                              "Literal": {
-                                "Value": "'asZero'"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 1
-                }
-              }
-            ]
-          }
-        }
-      ],
       "y1AxisReferenceLine": [
         {
           "properties": {
@@ -171,14 +131,14 @@
             "displayName": {
               "expr": {
                 "Literal": {
-                  "Value": "'Ligne de constante de l''axe X 1'"
+                  "Value": "'Seuil OMS NO2 annuel'"
                 }
               }
             },
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "60D"
+                  "Value": "10D"
                 }
               }
             },
@@ -186,20 +146,6 @@
               "expr": {
                 "Literal": {
                   "Value": "'dashed'"
-                }
-              }
-            },
-            "transparency": {
-              "expr": {
-                "Literal": {
-                  "Value": "24D"
-                }
-              }
-            },
-            "dataLabelShow": {
-              "expr": {
-                "Literal": {
-                  "Value": "false"
                 }
               }
             },
@@ -211,6 +157,53 @@
                       "Value": "'#9B2C2C'"
                     }
                   }
+                }
+              }
+            },
+            "dataLabelShow": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "dataLabelText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Name'"
+                }
+              }
+            },
+            "dataLabelColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "ThemeDataColor": {
+                      "ColorId": 4,
+                      "Percent": 0
+                    }
+                  }
+                }
+              }
+            },
+            "dataLabelVerticalPosition": {
+              "expr": {
+                "Literal": {
+                  "Value": "'above'"
+                }
+              }
+            },
+            "dataLabelHorizontalPosition": {
+              "expr": {
+                "Literal": {
+                  "Value": "'right'"
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "24D"
                 }
               }
             },
@@ -226,6 +219,33 @@
             "id": "1"
           }
         }
+      ],
+      "legend": [
+        {
+          "properties": {
+            "showGradientLegend": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "showTitle": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "visualContainerObjects": {
@@ -235,28 +255,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'O₃ dans ces mêmes villes (µg/m³)'"
-                }
-              }
-            },
-            "bold": {
-              "expr": {
-                "Literal": {
-                  "Value": "false"
-                }
-              }
-            },
-            "fontFamily": {
-              "expr": {
-                "Literal": {
-                  "Value": "'''Segoe UI Semibold'', wf_segoe-ui_semibold, helvetica, arial, sans-serif'"
-                }
-              }
-            },
-            "alignment": {
-              "expr": {
-                "Literal": {
-                  "Value": "'left'"
+                  "Value": "'NO₂ : les 15 villes les plus polluées (µg/m³)'"
                 }
               }
             }
@@ -269,21 +268,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Max. journalier sur 8 h, ordre du classement NO₂. Pointillé rouge : seuil OMS saison chaude (60 µg/m³)'"
-                }
-              }
-            },
-            "alignment": {
-              "expr": {
-                "Literal": {
-                  "Value": "'left'"
-                }
-              }
-            },
-            "titleWrap": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
+                  "Value": "'Pointillé rouge : seuil OMS annuel (10 µg/m³)'"
                 }
               }
             }
@@ -324,8 +309,8 @@
                         "Type": 0
                       },
                       {
-                        "Name": "_",
-                        "Entity": "_Mesures",
+                        "Name": "p",
+                        "Entity": "public mesures_journalieres",
                         "Type": 0
                       }
                     ],
@@ -346,13 +331,18 @@
                       {
                         "Direction": 2,
                         "Expression": {
-                          "Measure": {
+                          "Aggregation": {
                             "Expression": {
-                              "SourceRef": {
-                                "Source": "_"
+                              "Column": {
+                                "Expression": {
+                                  "SourceRef": {
+                                    "Source": "p"
+                                  }
+                                },
+                                "Property": "moyenne"
                               }
                             },
-                            "Property": "NO2 pour tri"
+                            "Function": 1
                           }
                         }
                       }
@@ -398,7 +388,7 @@
         "howCreated": "User"
       },
       {
-        "name": "9311e35f48abe00bc128",
+        "name": "06f79dcf866bec258939",
         "field": {
           "Column": {
             "Expression": {
@@ -439,7 +429,7 @@
                     [
                       {
                         "Literal": {
-                          "Value": "'O3'"
+                          "Value": "'NO2'"
                         }
                       }
                     ]
@@ -448,8 +438,7 @@
               }
             }
           ]
-        },
-        "howCreated": "User"
+        }
       }
     ]
   }
