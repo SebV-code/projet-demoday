@@ -268,23 +268,5 @@
       ]
     },
     "drillFilterOtherVisuals": true
-  },
-  "filterConfig": {
-    "filters": [
-      {
-        "name": "91bac0bab317310c50a5",
-        "field": {
-          "Column": {
-            "Expression": {
-              "SourceRef": {
-                "Entity": "public mesures_journalieres"
-              }
-            },
-            "Property": "polluant"
-          }
-        },
-        "type": "Categorical"
-      }
-    ]
   }
 }

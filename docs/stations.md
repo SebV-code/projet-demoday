@@ -1,5 +1,8 @@
 # Table des stations de mesure
 
+> **Version France** — Voir le [guide actuel](france.md) pour les commandes, les sources et les règles de mise à jour. Ce document décrit la version franco-suisse initiale et ses résultats historiques.
+
+
 Cette étape crée et met à jour la table `stations` de la base Neon : une ligne par station de mesure,
 avec ses caractéristiques et la **ville de la météo** à laquelle elle est rattachée.
 C'est cette table qui permet de relier les mesures de pollution à la météo.

@@ -20,6 +20,7 @@ import os
 import sys
 
 import requests
+from config import URL_ZENODO
 from dotenv import find_dotenv, load_dotenv
 
 VARIABLES_REQUISES = [
@@ -32,13 +33,7 @@ VARIABLES_REQUISES = [
 ]
 
 URL_API_EEA = "https://eeadmz1-downloads-api-appservice.azurewebsites.net/Country"
-URL_ZENODO = "https://zenodo.org/records/17085064/files/EEA_stations_meta_table.parquet?download=1"
 
-
-# ---------------------------------------------------------------------------
-# Tests : chaque fonction renvoie un court message si tout va bien,
-# ou lève une exception dont le message sera affiché.
-# ---------------------------------------------------------------------------
 
 def test_variables():
     manquantes = [v for v in VARIABLES_REQUISES if not os.getenv(v)]
@@ -61,9 +56,12 @@ def test_neon():
     from db_utils import connecter_db
 
     engine = connecter_db()   # même connexion que les scripts du projet
-    with engine.connect() as conn:
-        nom = conn.execute(text("SELECT current_database()")).scalar()
-    engine.dispose()
+    # Libérer les ressources même si la requête échoue.
+    try:
+        with engine.connect() as conn:
+            nom = conn.execute(text("SELECT current_database()")).scalar()
+    finally:
+        engine.dispose()
     return f"connecté à la base « {nom} »"
 
 
@@ -120,10 +118,12 @@ def main():
             print(f"  OK     {nom:<20} {message}")
         except Exception as erreur:
             echecs.append(nom)
-            # Première ligne de l'erreur seulement, pour rester lisible
-            cause = str(erreur).strip().splitlines()[0] if str(erreur).strip() else type(erreur).__name__
-            print(f"  ÉCHEC  {nom:<20} {type(erreur).__name__} : {cause}")
-
+            # Une exception réseau peut contenir une URL privée. On donne
+            # le type de panne, sans recopier la chaîne de connexion.
+            cause = type(erreur).__name__
+            if nom == ".env":
+                cause = str(erreur)
+            print(f"  ÉCHEC  {nom:<20} {cause}")
     print()
     if echecs:
         print(f"{len(echecs)} test(s) en échec sur {len(TESTS)}.")

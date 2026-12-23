@@ -85,7 +85,7 @@ table 'public stations'
 				  Source = PostgreSQL.Database("ep-holy-meadow-bhl3vrmg.c-10.eu-central-1.aws.neon.tech", "neondb"),
 				  #"Navigation 1" = Source{[Schema = "public", Item = "stations"]}[Data]
 				in
-				  #"Navigation 1"
+				  Table.SelectRows(#"Navigation 1", each [code_pays] = "FR")
 
 	annotation PBI_ResultType = Table
 

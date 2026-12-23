@@ -21,4 +21,5 @@ def connecter_db():
 
     # Indique à SQLAlchemy d'utiliser le pilote psycopg (version 3)
     url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    # La connexion réseau ne sera ouverte qu’au premier connect() ou begin().
     return create_engine(url)

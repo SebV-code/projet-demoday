@@ -38,16 +38,16 @@ table 'Variable météo'
 		mode: import
 		source =
 				{
-				    ("Température moyenne (°C)", NAMEOF('_Mesures'[Température moyenne]), 0),
-				    ("Température maximale moyenne (°C)", NAMEOF('_Mesures'[Température maximale moyenne]), 1),
-				    ("Vent moyen (m/s)", NAMEOF('_Mesures'[Vent moyen]), 2),
-				    ("Rafales moyennes (m/s)", NAMEOF('_Mesures'[Rafales moyennes]), 3),
-				    ("Humidité moyenne (%)", NAMEOF('_Mesures'[Humidité moyenne]), 4),
-				    ("Précipitations moyennes (mm/jour)", NAMEOF('_Mesures'[Précipitations moyennes]), 5),
-				    ("Rayonnement moyen (MJ/m²/jour)", NAMEOF('_Mesures'[Rayonnement moyen]), 6),
-				    ("Couverture nuageuse moyenne (%)", NAMEOF('_Mesures'[Couverture nuageuse moyenne]), 7),
-				    ("Pression atmosphérique moyenne (hPa)", NAMEOF('_Mesures'[Pression atmosphérique moyenne]), 8),
-				    ("Hauteur moyenne de couche limite (m)", NAMEOF('_Mesures'[Hauteur moyenne de couche limite]), 9)
+				    ("Température (°C)", NAMEOF('_Mesures'[Température moyenne]), 0),
+				    ("Température maximale (°C)", NAMEOF('_Mesures'[Température maximale moyenne]), 1),
+				    ("Vent (m/s)", NAMEOF('_Mesures'[Vent moyen]), 2),
+				    ("Rafales (m/s)", NAMEOF('_Mesures'[Rafales moyennes]), 3),
+				    ("Humidité (%)", NAMEOF('_Mesures'[Humidité moyenne]), 4),
+				    ("Précipitations (mm/jour)", NAMEOF('_Mesures'[Précipitations moyennes]), 5),
+				    ("Rayonnement (MJ/m²/jour)", NAMEOF('_Mesures'[Rayonnement moyen]), 6),
+				    ("Couverture nuageuse (%)", NAMEOF('_Mesures'[Couverture nuageuse moyenne]), 7),
+				    ("Pression atmosphérique (hPa)", NAMEOF('_Mesures'[Pression atmosphérique moyenne]), 8),
+				    ("Hauteur de couche limite (m)", NAMEOF('_Mesures'[Hauteur moyenne de couche limite]), 9)
 				}
 
 	annotation PBI_Id = 11df17dccb2444bea8907bba3771a6d7

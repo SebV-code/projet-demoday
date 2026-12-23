@@ -3,11 +3,11 @@
   "name": "1dfdf140865841c6cce1",
   "position": {
     "x": 12.268370607028753,
-    "y": 245.36741214057508,
-    "z": 14000,
-    "height": 696.23003194888179,
-    "width": 145.68690095846645,
-    "tabOrder": 11006
+    "y": 231.56549520766774,
+    "z": 13000,
+    "height": 821.98083067092648,
+    "width": 295.97444089456866,
+    "tabOrder": 10000
   },
   "visual": {
     "visualType": "slicer",
@@ -77,47 +77,6 @@
                   "Value": "0D"
                 }
               }
-            },
-            "filter": {
-              "filter": {
-                "Version": 2,
-                "From": [
-                  {
-                    "Name": "c",
-                    "Entity": "Calendrier",
-                    "Type": 0
-                  }
-                ],
-                "Where": [
-                  {
-                    "Condition": {
-                      "In": {
-                        "Expressions": [
-                          {
-                            "Column": {
-                              "Expression": {
-                                "SourceRef": {
-                                  "Source": "c"
-                                }
-                              },
-                              "Property": "Année"
-                            }
-                          }
-                        ],
-                        "Values": [
-                          [
-                            {
-                              "Literal": {
-                                "Value": "2013L"
-                              }
-                            }
-                          ]
-                        ]
-                      }
-                    }
-                  }
-                ]
-              }
             }
           }
         }
@@ -128,7 +87,7 @@
             "textSize": {
               "expr": {
                 "Literal": {
-                  "Value": "17D"
+                  "Value": "21D"
                 }
               }
             },
@@ -156,6 +115,24 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "selectionIcon": [
+        {
+          "properties": {
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "ThemeDataColor": {
+                      "ColorId": 1,
+                      "Percent": 0.6
+                    }
+                  }
                 }
               }
             }
@@ -221,7 +198,7 @@
   "filterConfig": {
     "filters": [
       {
-        "name": "c26db61561bb602a12e0",
+        "name": "59c4d5775464312a2177",
         "field": {
           "Column": {
             "Expression": {

@@ -4,10 +4,10 @@
   "position": {
     "x": 1281.5311004784689,
     "y": 355.21531100478472,
-    "z": 11013,
+    "z": 15000,
     "height": 696.6507177033493,
     "width": 203.63636363636365,
-    "tabOrder": 11013
+    "tabOrder": 15000
   },
   "visual": {
     "visualType": "slicer",
@@ -77,47 +77,6 @@
                   "Value": "0D"
                 }
               }
-            },
-            "filter": {
-              "filter": {
-                "Version": 2,
-                "From": [
-                  {
-                    "Name": "c",
-                    "Entity": "Calendrier",
-                    "Type": 0
-                  }
-                ],
-                "Where": [
-                  {
-                    "Condition": {
-                      "In": {
-                        "Expressions": [
-                          {
-                            "Column": {
-                              "Expression": {
-                                "SourceRef": {
-                                  "Source": "c"
-                                }
-                              },
-                              "Property": "Année"
-                            }
-                          }
-                        ],
-                        "Values": [
-                          [
-                            {
-                              "Literal": {
-                                "Value": "2013L"
-                              }
-                            }
-                          ]
-                        ]
-                      }
-                    }
-                  }
-                ]
-              }
             }
           }
         }
@@ -156,6 +115,24 @@
               "expr": {
                 "Literal": {
                   "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "selectionIcon": [
+        {
+          "properties": {
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "ThemeDataColor": {
+                      "ColorId": 1,
+                      "Percent": 0.6
+                    }
+                  }
                 }
               }
             }
@@ -221,7 +198,7 @@
   "filterConfig": {
     "filters": [
       {
-        "name": "668f249c1d3108578d78",
+        "name": "55f0e7b1684a2b558909",
         "field": {
           "Column": {
             "Expression": {

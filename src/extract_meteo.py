@@ -4,7 +4,7 @@ extract_meteo.py — Météo historique ERA5 (Google Earth Engine) → S3.
 Source : collection ECMWF/ERA5/HOURLY (réanalyse météo de l'ECMWF), via Google Earth Engine.
 Pour chaque ville de la liste VILLES et chaque jour (jour UTC), le script calcule des
 indicateurs météo journaliers, puis envoie un fichier CSV par mois dans S3 :
-    data/raw/era5/era5_AAAA_MM.csv
+    data/raw/era5_fr/era5_AAAA_MM.csv
 
 Les calculs sont faits sur les serveurs de Google, par tranches de 7 jours
 (au-delà, Earth Engine renvoie "Too many concurrent aggregations").
@@ -28,17 +28,21 @@ Lancement, depuis la racine du repo :
     python src/extract_meteo.py
 """
 
-import io
+import argparse
+from calendar import monthrange
 import json
 import os
-import sys
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import ee
 import pandas as pd
 
-from s3_utils import connecter_s3, envoyer_dataframe_csv, lister_cles
+from botocore.exceptions import BotoCoreError, ClientError
+from requests import RequestException
+from config import FICHIER_VILLES, PREFIXE_METEO, CACHE_METEO
+from s3_utils import (connecter_s3, envoyer_dataframe_csv, envoyer_octets,
+                      inventaire_meteo, existe_dans_s3, lire_csv_fr)
 
 
 # ---------------------------------------------------------------------------
@@ -46,92 +50,16 @@ from s3_utils import connecter_s3, envoyer_dataframe_csv, lister_cles
 # ---------------------------------------------------------------------------
 
 ANNEE_DEBUT = 2013
-PREFIXE_S3 = "data/raw/era5/"
+
 ECHELLE_M = 27830          # taille d'une maille ERA5 (0.25°) en mètres
 NB_ESSAIS = 3              # nombre de tentatives par mois avant abandon
 JOURS_PAR_REQUETE = 7      # taille des tranches envoyées à Earth Engine (limite de calcul)
 
-# Villes de France métropolitaine et de Suisse (DOM-TOM exclus volontairement :
-# climat tropical trop différent de la métropole pour un même modèle).
-# La Corse n'a pas de ville dans la liste : ses stations sont donc hors périmètre.
-VILLES = [
-    {"id": 1, "country": "CH", "city": "Zürich (greater city)", "lat": 47.3744489, "lon": 8.5410422},
-    {"id": 2, "country": "CH", "city": "Basel (greater city)", "lat": 47.5581077, "lon": 7.5878261},
-    {"id": 3, "country": "CH", "city": "St. Gallen", "lat": 47.425618, "lon": 9.3762397},
-    {"id": 4, "country": "CH", "city": "Bern (greater city)", "lat": 46.9484742, "lon": 7.4521749},
-    {"id": 5, "country": "CH", "city": "Lausanne (greater city)", "lat": 46.5218269, "lon": 6.6327025},
-    {"id": 6, "country": "CH", "city": "Genève (greater city)", "lat": 46.2017559, "lon": 6.1466014},
-    {"id": 7, "country": "CH", "city": "Winterthur", "lat": 47.4991723, "lon": 8.7291498},
-    {"id": 8, "country": "CH", "city": "Lugano (greater city)", "lat": 46.0038007, "lon": 8.9512275},
-    {"id": 9, "country": "CH", "city": "Luzern (greater city)", "lat": 47.052144, "lon": 8.3058123},
-    {"id": 10, "country": "FR", "city": "Metz", "lat": 49.1196964, "lon": 6.1763552},
-    {"id": 11, "country": "FR", "city": "Martigues", "lat": 43.4057279, "lon": 5.0548176},
-    {"id": 12, "country": "FR", "city": "Marseille", "lat": 43.2963986, "lon": 5.3777888},
-    {"id": 13, "country": "FR", "city": "Aix-en-Provence", "lat": 43.5298424, "lon": 5.4474738},
-    {"id": 14, "country": "FR", "city": "Toulon", "lat": 43.1257311, "lon": 5.9304919},
-    {"id": 15, "country": "FR", "city": "Avignon", "lat": 43.9492493, "lon": 4.8059012},
-    {"id": 16, "country": "FR", "city": "Paris (greater city)", "lat": 48.8588897, "lon": 2.320041},
-    {"id": 17, "country": "FR", "city": "Mantes en Yvelines", "lat": 48.9891971, "lon": 1.7140683},
-    {"id": 18, "country": "FR", "city": "Melun", "lat": 48.539927, "lon": 2.6608169},
-    {"id": 19, "country": "FR", "city": "Le Havre", "lat": 49.4938975, "lon": 0.1079732},
-    {"id": 20, "country": "FR", "city": "Valenciennes", "lat": 50.3579317, "lon": 3.5234846},
-    {"id": 21, "country": "FR", "city": "Clermont-Ferrand", "lat": 45.7774551, "lon": 3.0819427},
-    {"id": 22, "country": "FR", "city": "Perpignan", "lat": 42.6985304, "lon": 2.8953121},
-    {"id": 23, "country": "FR", "city": "Poitiers", "lat": 46.5802596, "lon": 0.340196},
-    {"id": 24, "country": "FR", "city": "La Rochelle", "lat": 46.159732, "lon": -1.1515951},
-    {"id": 25, "country": "FR", "city": "Dunkerque", "lat": 51.0347708, "lon": 2.3772525},
-    {"id": 26, "country": "FR", "city": "Calais", "lat": 50.9524769, "lon": 1.8538446},
-    {"id": 27, "country": "FR", "city": "Boulogne-sur-Mer", "lat": 50.7259985, "lon": 1.6118771},
-    {"id": 28, "country": "FR", "city": "Lille", "lat": 50.6365654, "lon": 3.0635282},
-    {"id": 29, "country": "FR", "city": "Toulouse", "lat": 43.6044638, "lon": 1.4442433},
-    {"id": 30, "country": "FR", "city": "Reims", "lat": 49.2577886, "lon": 4.031926},
-    {"id": 31, "country": "FR", "city": "Troyes", "lat": 48.2971626, "lon": 4.0746257},
-    {"id": 32, "country": "FR", "city": "Grenoble", "lat": 45.1875602, "lon": 5.7357819},
-    {"id": 33, "country": "FR", "city": "Strasbourg", "lat": 48.584614, "lon": 7.7507127},
-    {"id": 34, "country": "FR", "city": "Colmar", "lat": 48.0777517, "lon": 7.3579641},
-    {"id": 35, "country": "FR", "city": "Mulhouse", "lat": 47.7467233, "lon": 7.3389937},
-    {"id": 36, "country": "FR", "city": "Creil", "lat": 49.2607914, "lon": 2.4733771},
-    {"id": 37, "country": "FR", "city": "Saint-Quentin", "lat": 49.8465253, "lon": 3.2876843},
-    {"id": 38, "country": "FR", "city": "Amiens", "lat": 49.8941708, "lon": 2.2956951},
-    {"id": 39, "country": "FR", "city": "Rennes", "lat": 48.1113387, "lon": -1.6800198},
-    {"id": 40, "country": "FR", "city": "Brest", "lat": 48.3912324, "lon": -4.4851141},
-    {"id": 41, "country": "FR", "city": "Lorient", "lat": 47.7477336, "lon": -3.3660907},
-    {"id": 42, "country": "FR", "city": "Saint-Brieuc", "lat": 48.5141134, "lon": -2.7603283},
-    {"id": 43, "country": "FR", "city": "Lyon", "lat": 45.7578137, "lon": 4.8320114},
-    {"id": 44, "country": "FR", "city": "Caen", "lat": 49.1813403, "lon": -0.3635615},
-    {"id": 45, "country": "FR", "city": "Cherbourg", "lat": 49.6425343, "lon": -1.6249565},
-    {"id": 46, "country": "FR", "city": "Le Mans", "lat": 48.0073849, "lon": 0.1967849},
-    {"id": 47, "country": "FR", "city": "Saint-Nazaire", "lat": 47.2733517, "lon": -2.2138905},
-    {"id": 48, "country": "FR", "city": "Nantes", "lat": 47.2186371, "lon": -1.5541362},
-    {"id": 49, "country": "FR", "city": "Angers", "lat": 47.4739884, "lon": -0.5515588},
-    {"id": 50, "country": "FR", "city": "Nice", "lat": 43.7009358, "lon": 7.2683912},
-    {"id": 51, "country": "FR", "city": "Rouen", "lat": 49.4404591, "lon": 1.0939658},
-    {"id": 52, "country": "FR", "city": "Dijon", "lat": 47.3215806, "lon": 5.0414701},
-    {"id": 53, "country": "FR", "city": "Arras", "lat": 50.291048, "lon": 2.7772211},
-    {"id": 54, "country": "FR", "city": "Lens-Lievin", "lat": 50.4291723, "lon": 2.8319805},
-    {"id": 55, "country": "FR", "city": "Roanne", "lat": 46.0345572, "lon": 4.0729178},
-    {"id": 56, "country": "FR", "city": "Saint-Etienne", "lat": 45.4401467, "lon": 4.3873058},
-    {"id": 57, "country": "FR", "city": "Nancy", "lat": 48.6937223, "lon": 6.1834097},
-    {"id": 58, "country": "FR", "city": "Bordeaux", "lat": 44.841225, "lon": -0.5800364},
-    {"id": 59, "country": "FR", "city": "Pau", "lat": 43.2957547, "lon": -0.3685668},
-    {"id": 60, "country": "FR", "city": "Bayonne", "lat": 43.4945144, "lon": -1.4736657},
-    {"id": 61, "country": "FR", "city": "Chambéry", "lat": 45.5662672, "lon": 5.9203636},
-    {"id": 62, "country": "FR", "city": "Annemasse", "lat": 46.1934005, "lon": 6.2341093},
-    {"id": 63, "country": "FR", "city": "Orléans", "lat": 47.9027336, "lon": 1.9086066},
-    {"id": 64, "country": "FR", "city": "Tours", "lat": 47.3900474, "lon": 0.6889268},
-    {"id": 65, "country": "FR", "city": "Bourges", "lat": 47.0811658, "lon": 2.399125},
-    {"id": 66, "country": "FR", "city": "Limoges", "lat": 45.8354243, "lon": 1.2644847},
-    {"id": 67, "country": "FR", "city": "Valence", "lat": 44.9332277, "lon": 4.8920811},
-    # id 68 à 72 (Les Abymes, Saint-Denis, Fort-de-France, Cayenne, Mamoudzou) : DOM-TOM exclus
-    {"id": 73, "country": "FR", "city": "Besançon", "lat": 47.2380222, "lon": 6.0243622},
-    {"id": 74, "country": "FR", "city": "Belfort", "lat": 47.6379599, "lon": 6.8628942},
-    {"id": 75, "country": "FR", "city": "Fréjus", "lat": 43.4330308, "lon": 6.7360182},
-    {"id": 76, "country": "FR", "city": "Douai", "lat": 50.3675677, "lon": 3.0804641},
-    {"id": 77, "country": "FR", "city": "Montpellier", "lat": 43.6112422, "lon": 3.8767337},
-    {"id": 78, "country": "FR", "city": "Nîmes", "lat": 43.8374249, "lon": 4.3600687},
-    {"id": 79, "country": "FR", "city": "Annecy", "lat": 45.8992348, "lon": 6.1288847},
-    {"id": 80, "country": "FR", "city": "Chartres", "lat": 48.4438601, "lon": 1.4881434},
-]
+# Conserver les identifiants historiques, utilisés par les stations et les rapports.
+VILLES = pd.read_csv(FICHIER_VILLES).to_dict("records")
+IDS = {v["id"] for v in VILLES}
+if not IDS or len(IDS) != len(VILLES) or any(v["country"] != "FR" for v in VILLES):
+    raise ValueError("Référentiel des villes françaises incohérent")
 
 # Colonnes du CSV final, dans cet ordre
 COLONNES = [
@@ -182,8 +110,9 @@ def connecter_earth_engine():
 
 def collection_villes():
     """Transforme la liste VILLES en FeatureCollection de points."""
-    features = [
-        ee.Feature(
+    features = []
+    for v in VILLES:
+        point = ee.Feature(
             ee.Geometry.Point([v["lon"], v["lat"]]),
             {
                 "id": v["id"],
@@ -193,9 +122,29 @@ def collection_villes():
                 "longitude": v["lon"],
             },
         )
-        for v in VILLES
-    ]
+        features.append(point)
     return ee.FeatureCollection(features)
+
+
+def humidite(image):
+    """Humidité relative en %, formule de Magnus avec températures en °C."""
+    temperature = image.select("temperature_2m").subtract(273.15)
+    rosee = image.select("dewpoint_temperature_2m").subtract(273.15)
+    return rosee.expression(
+        "100 * exp(17.625 * d / (243.04 + d) - 17.625 * t / (243.04 + t))",
+        {"d": rosee, "t": temperature},
+    ).rename("rh_pct")
+
+
+def vitesse_vent(image):
+    """Les composantes est-ouest et nord-sud sont perpendiculaires (m/s)."""
+    u = image.select("u_component_of_wind_10m")
+    v = image.select("v_component_of_wind_10m")
+    return u.pow(2).add(v.pow(2)).sqrt().rename("wind_ms")
+
+
+def enrichir(image):
+    return image.addBands(humidite(image)).addBands(vitesse_vent(image))
 
 
 def image_journaliere(horaire, jour):
@@ -210,25 +159,11 @@ def image_journaliere(horaire, jour):
     # qui SE TERMINE au timestamp → 01:00 du jour à 00:00 du lendemain
     cumul = horaire.filterDate(jour.advance(1, "hour"), lendemain.advance(1, "hour"))
 
-    def enrichir(im):
-        t = im.select("temperature_2m").subtract(273.15)
-        td = im.select("dewpoint_temperature_2m").subtract(273.15)
-        # Humidité relative à partir du point de rosée (formule de Magnus)
-        rh = td.expression(
-            "100 * exp(17.625 * d / (243.04 + d) - 17.625 * t / (243.04 + t))",
-            {"d": td, "t": t},
-        ).rename("rh_pct")
-        # Vitesse du vent à partir des composantes u et v
-        vent = (
-            im.select("u_component_of_wind_10m").pow(2)
-            .add(im.select("v_component_of_wind_10m").pow(2))
-            .sqrt()
-            .rename("wind_ms")
-        )
-        return im.addBands(rh).addBands(vent)
-
+    # La moyenne des vitesses horaires diffère de la vitesse du vent moyen.
+    # On calcule donc les grandeurs physiques avant de regrouper les heures.
     enrichi = inst.map(enrichir)
 
+    # Conversions ERA5 : K → °C, Pa → hPa, m → mm et J/m² → MJ/m².
     return ee.Image.cat([
         enrichi.select("temperature_2m").mean().subtract(273.15).rename("temp_c"),
         enrichi.select("temperature_2m").max().subtract(273.15).rename("temp_max_c"),
@@ -269,7 +204,7 @@ def dernier_jour_complet(horaire):
     """Date (exclue) de fin : minuit UTC du dernier jour disponible, qui peut être incomplet."""
     derniere = ee.Date(horaire.sort("system:time_start", False).first().get("system:time_start"))
     texte = derniere.format("YYYY-MM-dd").getInfo()   # getInfo() : rapatrie la valeur en Python
-    return datetime.strptime(texte, "%Y-%m-%d").date()
+    return date.fromisoformat(texte)
 
 
 # ---------------------------------------------------------------------------
@@ -281,27 +216,23 @@ def liste_des_mois(annee_debut, fin_exclue):
     mois = []
     debut = date(annee_debut, 1, 1)
     while debut < fin_exclue:
-        if debut.month == 12:
-            fin_mois = date(debut.year + 1, 1, 1)
-        else:
-            fin_mois = date(debut.year, debut.month + 1, 1)
+        # Le calendrier connaît aussi les années bissextiles et le passage à janvier.
+        nb_jours = monthrange(debut.year, debut.month)[1]
+        fin_mois = debut + timedelta(days=nb_jours)
         fin = min(fin_mois, fin_exclue)
         mois.append((debut, fin, fin == fin_mois))
         debut = fin_mois
     return mois
 
 
-def fichier_complet(s3, bucket, cle, dernier_jour):
-    """True si le CSV mensuel déjà présent dans S3 est complet :
-    tous les jours du mois, pour toutes les villes.
-    
-    Un mois extrait alors qu'il était en cours reste incomplet dans S3 :
-    sans ce contrôle, il serait sauté pour toujours une fois le mois terminé.
-    """
-    objet = s3.get_object(Bucket=bucket, Key=cle)
-    dates = pd.read_csv(io.BytesIO(objet["Body"].read()), usecols=["date_utc"])["date_utc"]
-    # Dernier jour présent, et une ligne par ville et par jour (ex. 75 × 30 pour novembre)
-    return dates.max() == dernier_jour.isoformat() and len(dates) == len(VILLES) * dernier_jour.day
+def periode_complete(df, debut, fin):
+    """Un doublon ne doit pas masquer une ville absente ou un jour manquant."""
+    dates = pd.date_range(debut, fin, inclusive="left").strftime("%Y-%m-%d")
+    attendus = pd.MultiIndex.from_product([IDS, dates])
+    presents = pd.MultiIndex.from_frame(df[["id", "date_utc"]])
+    return (len(presents) == len(attendus) and presents.is_unique
+            and presents.isin(attendus).all()
+            and df[["hours_in_day", "accum_hours"]].eq(24).all().all())
 
 
 def extraire_mois(horaire, points, debut, fin):
@@ -329,50 +260,58 @@ def extraire_mois(horaire, points, debut, fin):
 # 5. Programme principal
 # ---------------------------------------------------------------------------
 
-def main():
-    s3, bucket = connecter_s3()          # charge aussi le .env
-    connecter_earth_engine()
+def publier_mois(s3, bucket, horaire, points, debut, fin, cle):
+    """Ne jamais écraser une bonne version par une extraction partielle."""
+    for essai in range(1, NB_ESSAIS + 1):
+        try:
+            df = extraire_mois(horaire, points, debut, fin)
+            if not periode_complete(df, debut, fin):
+                raise ValueError(f"Extraction incomplète pour {cle}")
+            return envoyer_dataframe_csv(s3, bucket, cle, df)
+        except (ee.EEException, RequestException, BotoCoreError, ClientError, OSError, ValueError):
+            if essai == NB_ESSAIS:
+                raise
+            print(f"Nouvel essai pour {cle} après la tentative {essai}")
+            time.sleep(10 * essai)
 
+
+def main():
+    parser = argparse.ArgumentParser(description="Extraction ERA5 France")
+    parser.add_argument("--rescan", action="store_true", help="revérifier les anciens CSV")
+    args = parser.parse_args()
+    s3, bucket = connecter_s3()
+    connecter_earth_engine()
     horaire = ee.ImageCollection("ECMWF/ERA5/HOURLY")
     points = collection_villes()
+    mois = liste_des_mois(ANNEE_DEBUT, dernier_jour_complet(horaire))
+    fichiers = inventaire_meteo(s3, bucket)
 
-    fin_exclue = dernier_jour_complet(horaire)
-    print("Villes :", len(VILLES))
-    print("Période :", ANNEE_DEBUT, "→ dernier jour complet :", fin_exclue - timedelta(days=1))
+    # Ce petit index S3 mémorise uniquement les mois terminés et contrôlés.
+    # En cas de perte du cache, on relit les CSV sans recalculer les mois valides.
+    cache = {}
+    if not args.rescan and existe_dans_s3(s3, bucket, CACHE_METEO):
+        cache = json.loads(s3.get_object(Bucket=bucket, Key=CACHE_METEO)["Body"].read())
 
-    mois = liste_des_mois(ANNEE_DEBUT, fin_exclue)
-    deja_la = lister_cles(s3, bucket, PREFIXE_S3)
-    print(len(mois), "mois au total,", len(deja_la), "fichiers déjà présents dans S3")
+    valides = {}
+    for debut, fin, termine in mois:
+        nom = debut.strftime("era5_%Y_%m.csv")
+        if termine and nom in fichiers:
+            cle, etag = fichiers[nom]
+            if cache.get(cle) == etag or periode_complete(
+                    lire_csv_fr(s3, bucket, cle, etag), debut, fin):
+                valides[cle] = etag
+                continue
 
-    echecs = []
-    for debut, fin, complet in mois:
-        cle = f"{PREFIXE_S3}era5_{debut.year}_{debut.month:02d}.csv"
+        # Le mois en cours est recalculé pour récupérer aussi les corrections.
+        cle = PREFIXE_METEO + nom
+        etag = publier_mois(s3, bucket, horaire, points, debut, fin, cle)
+        print(f"Mois publié : {cle}")
+        if termine:
+            valides[cle] = etag
 
-        # Mois complet déjà dans S3, avec tous ses jours et toutes ses villes → on saute
-        # (le script peut être relancé sans tout refaire)
-        if complet and cle in deja_la and fichier_complet(s3, bucket, cle, fin - timedelta(days=1)):
-            continue
-
-        for essai in range(1, NB_ESSAIS + 1):
-            try:
-                df = extraire_mois(horaire, points, debut, fin)
-                envoyer_dataframe_csv(s3, bucket, cle, df)
-                print(f"OK    {cle}  ({len(df)} lignes)")
-                break
-            except Exception as erreur:
-                print(f"Essai {essai}/{NB_ESSAIS} échoué pour {cle} → {erreur}")
-                if essai == NB_ESSAIS:
-                    echecs.append(cle)
-                else:
-                    time.sleep(10 * essai)   # on attend un peu plus à chaque essai
-
-    print("Terminé :", len(mois) - len(echecs), "mois présents,", len(echecs), "échec(s).")
-    for cle in echecs:
-        print("  Échec :", cle)
-    if echecs:
-        print("Relancer le script pour retenter les mois en échec.")
-        # Code de sortie 1 : signale l'échec (GitHub Actions n'exécute alors pas le chargement)
-        sys.exit(1)
+    if valides != cache:
+        envoyer_octets(s3, bucket, CACHE_METEO, json.dumps(valides).encode())
+    print(f"{len(valides)} mois terminés et contrôlés pour {len(IDS)} villes.")
 
 
 if __name__ == "__main__":

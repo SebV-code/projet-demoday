@@ -76,6 +76,24 @@ table Calendrier
 
 		annotation SummarizationSetBy = Automatic
 
+	column 'N° jour'
+		formatString: 0
+		lineageTag: 309d3861-6708-4256-a33b-9b321d5e8383
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [N° jour]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Jour
+		lineageTag: 90fcd30b-d842-46c0-8213-9577a0a46cfe
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Jour]
+		sortByColumn: 'N° jour'
+
+		annotation SummarizationSetBy = Automatic
+
 	hierarchy 'Hiérarchie Date'
 		lineageTag: c2ca90be-a182-4676-b74e-d6197258acae
 
@@ -110,6 +128,8 @@ table Calendrier
 				    "Trimestre",   "T" & QUARTER([Date]),
 				    "N° mois",     MONTH([Date]),
 				    "Mois",        FORMAT([Date], "mmmm", "fr-FR"),
+				    "N° jour",     WEEKDAY([Date], 2),
+				    "Jour",        FORMAT([Date], "dddd", "fr-FR"),
 				    "N° saison",   SWITCH(TRUE(),
 				                       MONTH([Date]) IN {12, 1, 2}, 1,
 				                       MONTH([Date]) IN {3, 4, 5},  2,

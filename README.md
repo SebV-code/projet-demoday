@@ -3,7 +3,11 @@
 Projet de fin d'étude de la formation Jedha Fullstack : Construire un pipeline de données alimentant un dashboard<br>
 
 # Problématique
-Observation de la qualité de l'air sur l'espace Franco-Suisse : 
+Le pipeline actuel étudie la France à partir de 66 villes météo.
+Le projet Jedha initial incluait aussi la Suisse. Les archives et les modèles entraînés sont conservés.
+
+[Passage au périmètre France et première exécution](docs/france.md)
+
 Quels sont les effets de la méteo sur la pollution de l’air dans les grandes villes ?<br>
 
 <p align="center">

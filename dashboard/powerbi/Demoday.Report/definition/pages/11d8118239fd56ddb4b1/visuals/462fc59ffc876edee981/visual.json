@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "462fc59ffc876edee981",
   "position": {
-    "x": 95.681270074729369,
-    "y": 167.4422226307764,
+    "x": 541.14649681528658,
+    "y": 93.2484076433121,
     "z": 1000,
-    "height": 432,
-    "width": 1824,
+    "height": 464.71337579617835,
+    "width": 1362.0382165605095,
     "tabOrder": 1000
   },
   "visual": {
@@ -60,13 +60,13 @@
                       "Entity": "_Mesures"
                     }
                   },
-                  "Property": "Humidité moyenne"
+                  "Property": "Rayonnement moyen"
                 }
               },
-              "queryRef": "_Mesures.Humidité moyenne",
-              "nativeQueryRef": "Humidité moyenne (%)",
+              "queryRef": "_Mesures.Rayonnement moyen",
+              "nativeQueryRef": "Rayonnement (MJ/m²/jour)",
               "active": true,
-              "displayName": "Humidité moyenne (%)"
+              "displayName": "Rayonnement (MJ/m²/jour)"
             }
           ],
           "fieldParameters": [
@@ -598,6 +598,67 @@
         }
       ]
     },
+    "visualContainerObjects": {
+      "border": [
+        {
+          "properties": {
+            "radius": {
+              "expr": {
+                "Literal": {
+                  "Value": "30D"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "ThemeDataColor": {
+                      "ColorId": 2,
+                      "Percent": -0.25
+                    }
+                  }
+                }
+              }
+            },
+            "width": {
+              "expr": {
+                "Literal": {
+                  "Value": "3D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "shadowSpread": {
+              "expr": {
+                "Literal": {
+                  "Value": "9D"
+                }
+              }
+            },
+            "shadowBlur": {
+              "expr": {
+                "Literal": {
+                  "Value": "9D"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
     "drillFilterOtherVisuals": true
   },
   "filterConfig": {
@@ -707,6 +768,20 @@
           ]
         },
         "howCreated": "User"
+      },
+      {
+        "name": "405a2c9448bbb6b21534",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Calendrier"
+              }
+            },
+            "Property": "Saison"
+          }
+        },
+        "type": "Categorical"
       }
     ],
     "filterSortOrder": "Custom"

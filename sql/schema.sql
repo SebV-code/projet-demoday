@@ -17,7 +17,7 @@
 -- =============================================================================
 
 
--- Villes pour lesquelles la météo ERA5 est extraite (75 villes, France métropolitaine et Suisse)
+-- Villes pour lesquelles la météo ERA5 est extraite (66 villes françaises actives, archives suisses admises)
 -- Remplie par : src/load_meteo.py
 CREATE TABLE IF NOT EXISTS villes (
     ville_id   SMALLINT PRIMARY KEY,
@@ -46,6 +46,12 @@ CREATE TABLE IF NOT EXISTS meteo_journaliere (
     PRIMARY KEY (ville_id, date_utc)
 );
 
+
+-- Derniers CSV validés par load_meteo.py
+CREATE TABLE IF NOT EXISTS suivi_meteo_s3 (
+    cle TEXT PRIMARY KEY,
+    etag TEXT NOT NULL
+);
 
 -- Stations de mesure, rattachées à la ville météo la plus proche
 -- Remplie par : src/maj_stations.py

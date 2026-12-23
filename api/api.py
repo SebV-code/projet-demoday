@@ -102,7 +102,7 @@ class FormulairePrediction(BaseModel):
     jour_semaine: int = Field(default=1, ge=0, le=6, description="0 = lundi, 6 = dimanche ; week-end calculé")
     type_station: Literal["background", "industrial", "traffic"] = "background"
     zone: Literal["rural", "rural-nearcity", "rural-regional", "suburban", "urban"] = "urban"
-    code_pays: Literal["CH", "FR"] = "FR"
+    code_pays: Literal["FR"] = "FR"
     veille: FiniteFloat = Field(default=16.558333333333334, ge=0, le=300,
         description="Pollution de la veille (µg/m³) : NO2 de 0 à 200 (moyenne), O3 de 0 à 300 (max glissant 8 h). Le défaut concerne NO2 : remplacer cette valeur pour O3.")
     temp_max_c_veille: FiniteFloat = Field(default=7.9586425, ge=-10, le=45, description="Température maximale de la veille (°C)")
@@ -200,7 +200,8 @@ def lister_villes():
     return [dict(ville) for ville in lire("""
         SELECT v.ville_id, v.nom_ville, v.code_pays
         FROM villes v
-        WHERE EXISTS (SELECT 1 FROM stations s WHERE s.ville_id=v.ville_id
+        WHERE v.code_pays='FR'
+          AND EXISTS (SELECT 1 FROM stations s WHERE s.ville_id=v.ville_id AND s.code_pays='FR'
                       AND s.distance_ville_km<=20)
         ORDER BY v.nom_ville, v.code_pays, v.ville_id
     """)]
@@ -219,7 +220,7 @@ def predire_ville(demande: Annotated[DemandeVille, Form()]):
     """Prédire chaque station utilisable, puis renvoyer la synthèse de la ville."""
     if demande.polluant not in MODELES:
         raise HTTPException(status_code=503, detail="Modèle indisponible pour ce polluant.")
-    villes = lire("SELECT ville_id, nom_ville, code_pays FROM villes WHERE ville_id=:ville_id",
+    villes = lire("SELECT ville_id, nom_ville, code_pays FROM villes WHERE code_pays='FR' AND ville_id=:ville_id",
                   {"ville_id": demande.ville_id})
     if not villes:
         raise HTTPException(status_code=404, detail="Ville inconnue.")
@@ -238,7 +239,7 @@ def predire_ville(demande: Annotated[DemandeVille, Form()]):
         LEFT JOIN meteo_journaliere wp ON wp.ville_id=s.ville_id AND wp.date_utc=:veille
         LEFT JOIN mesures_journalieres p ON p.station_code=s.station_code
              AND p.polluant=:polluant AND p.date=:veille
-        WHERE s.ville_id=:ville_id
+        WHERE s.code_pays='FR' AND s.ville_id=:ville_id
           AND EXISTS (SELECT 1 FROM mesures_journalieres m
                       WHERE m.station_code=s.station_code AND m.polluant=:polluant)
         ORDER BY s.station_code

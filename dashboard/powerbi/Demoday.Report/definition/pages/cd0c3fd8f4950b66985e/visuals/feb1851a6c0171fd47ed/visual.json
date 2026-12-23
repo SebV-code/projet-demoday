@@ -185,14 +185,14 @@
             "centerLatitude": {
               "expr": {
                 "Literal": {
-                  "Value": "43.49196217603887D"
+                  "Value": "47.021583311939736D"
                 }
               }
             },
             "centerLongitude": {
               "expr": {
                 "Literal": {
-                  "Value": "5.453800000000001D"
+                  "Value": "2.4131500000000017D"
                 }
               }
             },
@@ -227,7 +227,7 @@
             "zoom": {
               "expr": {
                 "Literal": {
-                  "Value": "12.11D"
+                  "Value": "5.25D"
                 }
               }
             },
@@ -396,6 +396,33 @@
             }
           }
         }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "shadowSpread": {
+              "expr": {
+                "Literal": {
+                  "Value": "9D"
+                }
+              }
+            },
+            "shadowBlur": {
+              "expr": {
+                "Literal": {
+                  "Value": "9D"
+                }
+              }
+            }
+          }
+        }
       ]
     },
     "drillFilterOtherVisuals": true
@@ -403,7 +430,7 @@
   "filterConfig": {
     "filters": [
       {
-        "name": "26a9d5302e9c0bac2709",
+        "name": "e5c3da5f8c00aa40b06e",
         "field": {
           "Measure": {
             "Expression": {
@@ -417,7 +444,7 @@
         "type": "Advanced"
       },
       {
-        "name": "b6d408ae80a276adc004",
+        "name": "3a7a8fcfb1242d76ae38",
         "field": {
           "Aggregation": {
             "Expression": {
@@ -436,7 +463,7 @@
         "type": "Advanced"
       },
       {
-        "name": "b33fe50bc4a90059ac87",
+        "name": "500f9340b8d76b529625",
         "field": {
           "Aggregation": {
             "Expression": {
@@ -455,7 +482,7 @@
         "type": "Advanced"
       },
       {
-        "name": "09c2089f94787ee7600e",
+        "name": "7684f6b068c4480848a5",
         "field": {
           "Column": {
             "Expression": {
@@ -469,7 +496,7 @@
         "type": "Advanced"
       },
       {
-        "name": "a712286c5b5bbb49e022",
+        "name": "6883e3cf5d7d5421c93d",
         "field": {
           "Column": {
             "Expression": {

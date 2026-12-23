@@ -1,5 +1,8 @@
 # Extraction des données
 
+> **Version France** — Voir le [guide actuel](france.md) pour les commandes, les sources et les règles de mise à jour. Ce document décrit la version franco-suisse initiale et ses résultats historiques.
+
+
 Cette étape récupère les données brutes depuis leurs sources et les dépose dans le bucket S3 du projet.
 Elle est assurée par trois scripts Python, dans le dossier `src/`.
 L'étape suivante, le chargement dans la base, est décrite dans [Chargement de la météo](chargement_meteo.md).

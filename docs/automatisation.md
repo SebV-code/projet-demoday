@@ -27,8 +27,8 @@ flowchart LR
 
 | Tâche | Ce qui est mis à jour chaque jour |
 |---|---|
-| Pollution | Les 711 fichiers non vérifiés (E2a) sont retéléchargés, puis les **7 derniers jours** de `mesures_journalieres` sont remplacés |
-| Météo | Le mois en cours (et un mois terminé resté incomplet) est réextrait, puis `meteo_journaliere` est entièrement rechargée |
+| Pollution | Les fichiers E2a français sont actualisés. Les mesures disponibles des sept derniers jours sont insérées ou corrigées sans suppression. |
+| Météo | Le mois en cours (et un mois terminé resté incomplet) est réextrait, puis seuls les relevés nouveaux ou corrigés sont écrits dans `meteo_journaliere` |
 
 Les données sont à jour jusqu'à la veille pour la pollution, et jusqu'à J-5 environ
 pour la météo (délai de publication d'ERA5).

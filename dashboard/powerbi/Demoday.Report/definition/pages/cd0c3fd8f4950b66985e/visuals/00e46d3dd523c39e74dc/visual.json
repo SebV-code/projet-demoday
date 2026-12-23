@@ -4,10 +4,10 @@
   "position": {
     "x": 1281.9248120300751,
     "y": 233.86466165413526,
-    "z": 11002,
+    "z": 7000,
     "height": 63.5187969924812,
     "width": 619.30827067669168,
-    "tabOrder": 11002
+    "tabOrder": 7000
   },
   "visual": {
     "visualType": "slicer",
@@ -45,6 +45,13 @@
                   "Value": "'Dropdown'"
                 }
               }
+            },
+            "isInvertedSelectionMode": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
             }
           }
         }
@@ -57,47 +64,6 @@
                 "Literal": {
                   "Value": "5D"
                 }
-              }
-            },
-            "filter": {
-              "filter": {
-                "Version": 2,
-                "From": [
-                  {
-                    "Name": "p",
-                    "Entity": "public villes",
-                    "Type": 0
-                  }
-                ],
-                "Where": [
-                  {
-                    "Condition": {
-                      "In": {
-                        "Expressions": [
-                          {
-                            "Column": {
-                              "Expression": {
-                                "SourceRef": {
-                                  "Source": "p"
-                                }
-                              },
-                              "Property": "nom_ville"
-                            }
-                          }
-                        ],
-                        "Values": [
-                          [
-                            {
-                              "Literal": {
-                                "Value": "'Aix-en-Provence'"
-                              }
-                            }
-                          ]
-                        ]
-                      }
-                    }
-                  }
-                ]
               }
             }
           }

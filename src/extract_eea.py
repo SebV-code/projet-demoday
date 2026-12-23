@@ -1,5 +1,5 @@
 """
-extract_eea.py — Mesures de qualité de l'air (NO2 et O3, France et Suisse) → S3.
+extract_eea.py — Mesures de qualité de l'air (NO2 et O3, France) → S3.
 
 Source : service de téléchargement de l'Agence européenne pour l'environnement (EEA)
          https://eeadmz1-downloads-webapp.azurewebsites.net/
@@ -37,7 +37,10 @@ Lancement, depuis la racine du repo :
 import sys
 import time
 
+from urllib.parse import urlsplit
 import requests
+from botocore.exceptions import BotoCoreError, ClientError
+from config import PAYS, POLLUANTS, PREFIXES_EEA
 
 from s3_utils import connecter_s3, envoyer_octets, lister_cles
 
@@ -47,29 +50,18 @@ from s3_utils import connecter_s3, envoyer_octets, lister_cles
 
 API_URLS = "https://eeadmz1-downloads-api-appservice.azurewebsites.net/ParquetFile/urls"
 
-PAYS = ["FR", "CH"]
-
-# L'API identifie les polluants par leur adresse dans le vocabulaire officiel de l'EEA
-POLLUANTS = {
-    "NO2": "http://dd.eionet.europa.eu/vocabulary/aq/pollutant/8",
-    "O3": "http://dd.eionet.europa.eu/vocabulary/aq/pollutant/7",
-}
-
-# Jeux de données à extraire.
-#   dataset   : code du jeu dans l'API EEA (2 = vérifiées E1a, 1 = non vérifiées E2a)
-#   prefixe   : dossier de destination dans S3
-#   remplacer : True = retélécharger et remplacer les fichiers à chaque lancement
+VOCABULAIRE = "http://dd.eionet.europa.eu/vocabulary/aq/pollutant/"
 JEUX_DE_DONNEES = [
     {
         "nom": "vérifiées (E1a)",
         "dataset": 2,
-        "prefixe": "data/raw/",
+        "prefixe": PREFIXES_EEA["E1a"],
         "remplacer": False,
     },
     {
         "nom": "non vérifiées (E2a)",
         "dataset": 1,
-        "prefixe": "data/raw/eea_non_verifiees/",
+        "prefixe": PREFIXES_EEA["E2a"],
         "remplacer": True,
     },
 ]
@@ -87,7 +79,7 @@ def demander_urls(pays, dataset):
     requete = {
         "countries": [pays],
         "cities": [],
-        "pollutants": list(POLLUANTS.values()),
+        "pollutants": [VOCABULAIRE + str(code) for code in POLLUANTS],
         "dataset": dataset,
         "source": "API",
     }
@@ -96,16 +88,23 @@ def demander_urls(pays, dataset):
 
     # La réponse est un texte, une URL par ligne (avec une ligne d'en-tête) :
     # on ne garde que les lignes qui sont des adresses web.
-    lignes = (ligne.strip() for ligne in reponse.text.splitlines())
-    return sorted({ligne for ligne in lignes if ligne.startswith("http")})
+    urls = set()
+    for ligne in reponse.text.splitlines():
+        url = ligne.strip()
+        if url.startswith(("https://", "http://")):
+            urls.add(url)
+    if not urls:
+        raise ValueError(f"Aucun fichier EEA pour {pays}, jeu {dataset}")
+    return sorted(urls)
 
 
 def cle_s3_depuis_url(url, prefixe):
-    """.../FR/SPO-FR01016_8.parquet  →  <prefixe>FR/SPO-FR01016_8.parquet"""
-    morceaux = url.split("/")
-    pays = morceaux[-2]
-    nom_fichier = morceaux[-1]
-    return f"{prefixe}{pays}/{nom_fichier}"
+    """Ignorer les paramètres de téléchargement après le nom du fichier."""
+    chemin = urlsplit(url).path
+    pays, nom = chemin.split("/")[-2:]
+    if pays != PAYS or not nom.endswith(".parquet"):
+        raise ValueError(f"Chemin EEA inattendu : {chemin}")
+    return f"{prefixe}{pays}/{nom}"
 
 
 def telecharger_et_envoyer(s3, bucket, url, cle):
@@ -119,7 +118,7 @@ def telecharger_et_envoyer(s3, bucket, url, cle):
             reponse.raise_for_status()
             envoyer_octets(s3, bucket, cle, reponse.content)
             return len(reponse.content)
-        except Exception as erreur:
+        except (requests.RequestException, BotoCoreError, ClientError) as erreur:
             print(f"  Essai {essai}/{NB_ESSAIS} échoué pour {cle} → {erreur}")
             if essai < NB_ESSAIS:
                 time.sleep(5 * essai)   # on attend un peu plus à chaque essai
@@ -132,25 +131,18 @@ def extraire_jeu(s3, bucket, jeu):
     remplacer = jeu["remplacer"] or FORCER
     print(f"\n=== Données {jeu['nom']} → {prefixe}<PAYS>/ ===")
 
-    # 1. Liste des fichiers disponibles à l'EEA
-    urls = []
-    for pays in PAYS:
-        urls_pays = demander_urls(pays, jeu["dataset"])
-        print(f"{pays} : {len(urls_pays)} fichiers disponibles à l'EEA")
-        urls.extend(urls_pays)
-
-    # 2. Fichiers déjà présents dans S3 (une seule requête de liste par pays)
+    urls = demander_urls(PAYS, jeu["dataset"])
+    # Les fichiers récents sont remplacés à chaque passage. Inutile de
+    # demander à S3 lesquels existent déjà dans ce cas.
     deja_la = set()
-    for pays in PAYS:
-        deja_la |= lister_cles(s3, bucket, f"{prefixe}{pays}/")
-    print(len(deja_la), "fichiers déjà présents dans S3")
+    if not remplacer:
+        deja_la = lister_cles(s3, bucket, f"{prefixe}{PAYS}/")
 
-    # 3. Choix des fichiers à télécharger
-    a_faire = [(url, cle_s3_depuis_url(url, prefixe)) for url in urls]
-    if remplacer:
-        print("Mode remplacement : tous les fichiers sont retéléchargés")
-    else:
-        a_faire = [(url, cle) for url, cle in a_faire if cle not in deja_la]
+    a_faire = []
+    for url in urls:
+        cle = cle_s3_depuis_url(url, prefixe)
+        if cle not in deja_la:
+            a_faire.append((url, cle))
     print(len(a_faire), "fichiers à télécharger")
 
     # 4. Téléchargement et envoi

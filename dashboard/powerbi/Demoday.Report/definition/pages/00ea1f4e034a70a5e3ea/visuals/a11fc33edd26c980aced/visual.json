@@ -4,10 +4,10 @@
   "position": {
     "x": 392.58785942492011,
     "y": 708.4984025559105,
-    "z": 1,
+    "z": 1000,
     "height": 371.11821086261978,
     "width": 515.27156549520771,
-    "tabOrder": 1
+    "tabOrder": 1000
   },
   "visual": {
     "visualType": "barChart",

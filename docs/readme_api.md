@@ -1,5 +1,8 @@
 # API Demoday — Prédiction de pollution
 
+> **Version France** — Voir le [guide actuel](france.md) pour les commandes, les sources et les règles de mise à jour. Ce document décrit la version franco-suisse initiale et ses résultats historiques.
+
+
 L’application `api/api.py` prédit les niveaux de NO2 et d’O3 à partir
 des données envoyées par formulaire, soit manuellement avec `/predict`, soit
 à partir d’une ville, d’une date et d’un polluant avec `/predict/ville`.
