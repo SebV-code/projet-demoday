@@ -8,7 +8,6 @@ name: Extraction quotidienne
 on:
   schedule:
     - cron: "17 5 * * *"    # 5 h 17 UTC : lancement quotidien
-    - cron: "47 10 * * *"   # TEMPORAIRE : test à 11 h 47 (Genève), à retirer après le test
   workflow_dispatch:
 
 # Un seul lancement à la fois : si le précédent tourne encore, le nouveau attend
